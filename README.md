@@ -1,14 +1,16 @@
 # DNBLM Smart Bot — ربات هوشمند شما مثل من نباشید
 
-> **وضعیت v2.1: آماده است.** `data/config.json` دارد `enabled: true` و `start_date: 2026-12-29`.
-> پنل نسخه‌ی ۲٫۱ فارسی است با دکمه‌های شیشه‌ای (اینلاین‌کیبورد)، چیدمان مرتب، دکمه‌ی «📅 پست‌های امروز» و دکمه‌ی «🚀 ارسال همین الان».
+> **وضعیت v2.2: آماده است.** `data/config.json` دارد `enabled: true` و `start_date: 2026-12-29`.
+> پنل نسخه‌ی ۲٫۲ فارسی است با دکمه‌های شیشه‌ای (اینلاین‌کیبورد)، چیدمان مرتب، دکمه‌ی «📅 پست‌های امروز» و دکمه‌ی «🚀 ارسال همین الان».
 > پست زمان‌بندی‌شده‌ی خودکار تا ۲۹ دسامبر ۲۰۲۶ نمی‌رود (این عمدی است تا با برنامه‌ی ۳۰ روزه‌ی فعلی تلگرام تا ۲۸ دسامبر، روزی ۳ پست، دوبرابر پست نشود) — ولی **ارسال دستی با دکمه‌ی «ارسال همین الان» یک دستور صریح مالک است و همان لحظه پست می‌کند**، حتی قبل از ۲۹ دسامبر.
+> **تغییرهای v2.2 (عرفان، ۲۰۲۶-۱۲-۰۲):** آرشیو فقط پست‌هایی را دارد که اصلاً تگ `@DNBLM` داشته‌اند (**۸۰۱ پست یکتا**) و انتخاب هر روز **رندوم** است، نه پشت سر هم؛ پست‌های مشابه/دستی که مورف می‌نویسد با تگ **`@DNBLM | +`** می‌روند و پست‌های آرشیو با `@DNBLM`.
 
 ## چی هست؟
 
 ربات تلگرام `@dnblm_bot` برای کانال `@DNBLM` («شما مثل من نباشید»).
 روزی **۴ پست**: **۲ تا از آرشیو کانال + ۲ تا پست جدید مشابه** به همان سبک و لحن خود عرفان.
-قالب همیشه ثابت است: متن، یک خط خالی، بعد `@DNBLM` در یک خط جدا. تگ هیچ‌وقت هم‌خط با متن نیست.
+قالب همیشه ثابت است: متن، یک خط خالی، بعد تگ در یک خط جدا. تگ هیچ‌وقت هم‌خط با متن نیست.
+**پست آرشیو با `@DNBLM` می‌رود؛ پستی که مورف خودش می‌نویسد (مشابه یا دستی) با `@DNBLM | +` می‌رود** تا عرفان بفهمد چطوری نوشته شده است. در پنل هم پست‌های مشابه/دستی با برچسب «مشابه +» / «دستی +» نشان داده می‌شوند.
 ساعت‌ها **تصادفی بین ۰۹:۰۰ تا ۲۴:۰۰ تهران**، با حداقل **۱۲۰ دقیقه** فاصله بین پست‌ها.
 
 مشخصات تاییدشده (۲۰۲۶-۱۲-۰۲):
@@ -66,7 +68,7 @@
 
 در بخش «📋 صف پست‌ها» و «📅 پست‌های امروز»، هر پست در صف دکمه‌ی «🚀 ارسال همین الان» دارد؛ در منوی اصلی هم دکمه‌ی «🚀 ارسال بعدی همین الان» اولین پست صف را می‌فرستد.
 
-- زدن دکمه، **همان پست را همان لحظه** به `@DNBLM` می‌فرستد (متن + خط خالی + `@DNBLM`)، وضعیتش را در `data/queue.json` به `posted` تغییر می‌دهد، در `data/state.json` ثبت می‌کند (`posted_ids`، شمارنده‌های امروز، `total_posts`) و در `data/stats.json` لینک پست را می‌نویسد.
+- زدن دکمه، **همان پست را همان لحظه** به `@DNBLM` می‌فرستد (متن + خط خالی + تگ: پست آرشیو `@DNBLM`، پست مشابه/دستی `@DNBLM | +`)، وضعیتش را در `data/queue.json` به `posted` تغییر می‌دهد، در `data/state.json` ثبت می‌کند (`posted_ids`، شمارنده‌های امروز، `total_posts`) و در `data/stats.json` لینک پست را می‌نویسد.
 - **قانون یک پست (عرفان، ۲۰۲۶-۱۲-۰۲): یک بار زدن = فقط یک پست.** دکمه‌ی «ارسال بعدی همین الان» فقط **پست اول** لیست آن روز را می‌فرستد، نه همه را؛ دکمه‌ی هر پست هم فقط همان یک پست را می‌فرستد. بعد از ارسال، آن پست `posted` می‌شود و از لیست در انتظار بیرون می‌رود، پس زدن دوباره‌ی دکمه، پست اولِ **جدید** را می‌فرستد. **هیچ دکمه یا مسیری برای ارسال همه‌ی پست‌ها با هم وجود ندارد.** جواب بعد از ارسال هم تعداد باقی‌مانده را می‌گوید: «فقط پست اول ارسال شد، ۳ پست دیگر در صف ماندند.»
 - **ارسال دستی، نگه‌دارنده‌ی تاریخ شروع را دور می‌زند — عمدی.** چون دستور صریح مالک است، حتی قبل از `start_date: 2026-12-29` و حتی وقتی ربات متوقف است هم پست می‌کند. پست زمان‌بندی‌شده‌ی خودکار همچنان تا ۲۹ دسامبر نمی‌رود.
 - **محافظ ارسال دوباره:** آیدی پست با وضعیت صف و `posted_ids` چک می‌شود و پیام منو به نتیجه ویرایش می‌شود؛ زدن دوباره‌ی همان دکمه جواب «⚠️ قبلاً ارسال شده است.» می‌دهد و چیزی دوباره پست نمی‌شود.
@@ -97,6 +99,7 @@
 بعد از هر پست کانال، ربات **۱۸۰ ثانیه صبر می‌کند** و بعد پست را به `@DNBLMGP` فوروارد می‌کند.
 سقف: **۲ فوروارد در روز**. اگر ربات عضو گروه نباشد، تلگرام ۴۰۳ می‌دهد، ربات خطا را ثبت می‌کند و پست کانال سر جایش می‌ماند.
 فوروارد را می‌شود از پنل خاموش کرد (`forwarding_enabled: false` در `data/config.json`).
+**مشکل فوروارد دوم در ۲۰۲۶-۱۲-۰۲:** بعد از دو بار زدن «ارسال همین الان»، فوروارد اول موفق بود و فوروارد دوم با خطای `Bad Request: MESSAGE_ID_INVALID` رد شد، در حالی که همان فراخوانی چند دقیقه قبل برای پست قبلی موفق شده بود و آیدی پیام درست پاس داده شده بود — پس خطای مقطعی سمت تلگرام بود، نه باگ قطعی در مسیر فوروارد. **رفع (v2.2):** اگر فوروارد رد شود، ربات یک بار بعد از ۳۰ ثانیه دوباره امتحان می‌کند؛ اگر باز هم نشد، خطا در `data/stats.json` زیر `forward_failures` ثبت می‌شود و در بخش «📊 آمار» پنل نشان داده می‌شود. **پیامِ فورواردنشده دوباره فوروارد نمی‌شود**، مگر اینکه خود عرفان بگوید.
 
 ## عکس — برنامه‌ی هفتگی (v2.1)
 
@@ -104,7 +107,7 @@
 - **عکس: شنبه تا چهارشنبه**، ۵ روز در هفته
 - **پنجشنبه و جمعه: فقط متن**
 
-در روز عکس، **اولین پست روز** پست عکس است. کپشن هر پست عکس یک جمله‌ی کوتاه فارسی به سبک DNBLM است (از کپشن خود عکس یا از آرشیو/مشابه) + خط خالی + `@DNBLM`. تنظیمات در `data/config.json`: `photo_days_per_week: 5`، `photo_weekdays: [5, 6, 0, 1, 2]`. بخش «📷 عکس» در تنظیمات پنل تلگرام و در داشبورد وب، برنامه و تعداد عکس قابل استفاده را نشان می‌دهد و دکمه‌ی روشن/خاموش دارد.
+در روز عکس، **اولین پست روز** پست عکس است. کپشن هر پست عکس یک جمله‌ی کوتاه فارسی به سبک DNBLM است (از کپشن خود عکس یا از آرشیو/مشابه) + خط خالی + تگ (کپشن آرشیوی `@DNBLM`، کپشن جدید `@DNBLM | +`). تنظیمات در `data/config.json`: `photo_days_per_week: 5`، `photo_weekdays: [5, 6, 0, 1, 2]`. بخش «📷 عکس» در تنظیمات پنل تلگرام و در داشبورد وب، برنامه و تعداد عکس قابل استفاده را نشان می‌دهد و دکمه‌ی روشن/خاموش دارد.
 
 ### 🎵 موزیک — فعلاً متوقف است
 
@@ -127,14 +130,16 @@
 2. `status` هر مورد را به `usable` تغییر دهید و commit کنید. از آن به بعد، برنامه‌ی هفتگی خودکار اجرا می‌شود.
 3. جایگزین: من (Murph) می‌توانم به‌عنوان جایگزین، تصاویر جدید به سبک کانال تولید کنم و در `media/` بگذارم — ولی آن‌ها عکس واقعی Unsplash نیستند و باید جداگانه برچسب بخورند.
 
-## آرشیو — کامل وارد شده است
+## آرشیو — فقط پست‌های تگ‌دار، انتخاب رندوم (v2.2)
 
-`data/archive.json` حالا **۲٬۵۹۵ پست متنی یکتا** دارد، واردشده در ۲۰۲۶-۱۲-۰۲ از فایل Export تلگرام دسکتاپ عرفان (`result.json`، کانال «شما مثل من نباشید»، ۳٬۷۵۶ پیام، ۲۰۱۷-۱۱-۰۴ تا ۲۰۲۶-۱۱-۳۰). تکراری‌ها، فورواردها، نظرسنجی‌ها و لینک‌ها حذف شده‌اند؛ تگ `@DNBLM` / `@YANLM` جدا شده چون ربات خودش موقع پست اضافه می‌کند. با روزی ۲ پست آرشیو، این آرشیو برای حدود ۳ سال و نیم کافی است.
+`data/archive.json` حالا **۸۰۱ پست متنی یکتا** دارد، بازسازی‌شده در ۲۰۲۶-۱۲-۰۲ از فایل Export تلگرام دسکتاپ عرفان (`result.json`، کانال «شما مثل من نباشید»، ۳٬۷۵۶ پیام، ۲۰۱۷-۱۱-۰۴ تا ۲۰۲۶-۱۱-۳۰).
+**قانون جدید (عرفان، ۲۰۲۶-۱۲-۰۲): فقط پست‌هایی وارد آرشیو می‌شوند که اصلاً تگ `@DNBLM` داشته‌اند.** در v1 همه‌ی ۲٬۵۹۵ پست متنی وارد شده بود و صف از قدیمی‌ترین شروع می‌کرد — این اشتباه بود و در v2.2 درست شد. فیلترها: فقط متن، بدون فوروارد، بدون لینک، بدون نظرسنجی، بدون رسانه، تکراری‌ها حذف شده‌اند؛ تگ `@DNBLM` / `@YANLM` جدا شده چون ربات خودش موقع پست اضافه می‌کند. پست‌های تگ‌دار از ۲۰۲۳-۰۵-۲۸ تا ۲۰۲۶-۱۱-۳۰ هستند (تگ‌گذاری در کانال از اواسط ۲۰۲۳ شروع شده است). با روزی ۲ پست آرشیو، این آرشیو برای حدود ۴۰۰ روز (بیش از یک سال) کافی است.
+**انتخاب هر روز رندوم است** (`random.sample` روی پست‌های استفاده‌نشده): دو پست آرشیو یک روز هیچ‌وقت پشت سر هم از نظر ترتیب آرشیو نیستند و صف قدیمی‌ترین‌به‌جدیدترین نیست.
 
 رسانه‌ها در `data/media-import.json` کاتالوگ شده‌اند (۸۵۶ پست: ۵۹۸ عکس، ۱۷۵ موزیک، ۴۴ ویدیو و بقیه)، ولی **هنوز قابل پست کردن نیستند**، چون فقط فایل JSON فرستاده شده و خود فایل‌های عکس و موزیک همراهش نبوده است؛ Bot API برای رسانه به `file_id` یا فایل واقعی نیاز دارد.
 
 فرمت هر پست آرشیو: `{id, original_date, source: "archive", text}` — متن **بدون** تگ `@DNBLM` (ربات خودش اضافه می‌کند).
-پست‌های مشابه در `data/similar.json` هستند؛ آن‌ها **پست جدید** به سبک DNBLM‌اند، نه repost آرشیو، و هرگز نباید به‌عنوان پست قدیمی عرفان معرفی شوند.
+پست‌های مشابه در `data/similar.json` هستند؛ آن‌ها **پست جدید** به سبک DNBLM‌اند، نه repost آرشیو، و هرگز نباید به‌عنوان پست قدیمی عرفان معرفی شوند — به همین دلیل با تگ **`@DNBLM | +`** پست می‌شوند و در پنل با برچسب «مشابه +» نشان داده می‌شوند.
 
 ## فایل‌ها
 
@@ -142,7 +147,7 @@
 |---|---|
 | `bot.py` | کل ربات — فقط کتابخانه‌ی استاندارد پایتون، بدون وابستگی پولی |
 | `data/config.json` | تنظیمات: فعال/متوقف، تاریخ شروع، ساعت‌ها، فوروارد، مالک، هش رمز |
-| `data/archive.json` | آرشیو کامل متنی (۲٬۵۹۵ پست واقعی) |
+| `data/archive.json` | آرشیو متنی فقط تگ‌دار (۸۰۱ پست واقعی با `@DNBLM`) |
 | `data/similar.json` | پست‌های جدید مشابه (۱۶ خط، به سبک DNBLM) |
 | `data/media.json` | لیست رسانه (در v1 خالی) |
 | `data/queue.json` | صف پست‌های بعدی |
@@ -177,4 +182,4 @@ python3 bot.py post    # اگر نوبت پست باشد، یک پست می‌ف
 
 ## English summary
 
-Telegram bot `@dnblm_bot` for channel `@DNBLM`. 4 posts/day: 2 archive reposts + 2 new similar posts, random hours 09:00–24:00 Tehran, min 120 min gap, format `text\n\n@DNBLM`. Scheduled posting is gated by `start_date: 2026-12-29` so it never double-posts with the 30-day scheduled plan ending 2026-12-28; **manual Send Now bypasses that guard by design** (explicit owner action) with a double-post guard; one tap sends exactly one post (the first queued post, or the tapped post) — never all of them — and the reply states how many posts remain queued. Token only from GitHub Secret `TELEGRAM_BOT_TOKEN`, never in the repo. **Panel v2.1 (Persian):** inline-keyboard menu in private Telegram DM — main menu (queue / today's posts / manual post / send-next-now / pause-resume / forward / settings / stats), a separate Settings section (hours / forward / media / password), per-post Send Now + edit / skip / delete buttons; all replies in Persian; old text commands still work as fallback; gated to owner Telegram ID 100135841. `panel/index.html` is a read-only Persian RTL glassmorphism dashboard with seven separate cards (dashboard, today's posts, queue, manual post, media, settings, stats). Auto-forward to DNBLMGP (`-1002115697205`) after 180s, max 2/day; the bot is a member of that group. **Media schedule:** photo 5 days/week (Sat–Wed) as one of the 4 daily posts; sources are Unsplash photos (Unsplash License) — Pinterest is discovery only, never copyrighted material. Music is PAUSED (Erfan 2026-12-02); the future music source is his Spotify playlist "My Destiny" (https://open.spotify.com/playlist/0lfnjqbUyhDJ4IbFvXaw7e), recorded in README only — no Spotify downloading is implemented, and commercial tracks are never reposted as audio files. `data/media-library.json` holds 5 photo candidates (none usable yet, no verified download link) + 1 paused music candidate, so the bot falls back to text and records it. Full text archive imported (2,595 posts); media catalogued in `data/media-import.json` (856 items) but not postable yet without the actual media files. Bot API exposes no view/reaction counts, so stats record links only, never invented numbers. The workflow file is at `.github/workflows/post.yml` (moved there by Erfan on 2026-12-02).
+Telegram bot `@dnblm_bot` for channel `@DNBLM`. 4 posts/day: 2 archive reposts + 2 new similar posts, random hours 09:00–24:00 Tehran, min 120 min gap, format `text\n\n@DNBLM` for archive posts and `text\n\n@DNBLM | +` for similar/manual posts (Murph-written, so Erfan can tell how they were written). **Archive v2.2:** only posts that originally carried the `@DNBLM` tag (801 unique posts, 2023-05-28 to 2026-11-30), daily picks are RANDOM (`random.sample`), never sequential or adjacent in archive order. Scheduled posting is gated by `start_date: 2026-12-29` so it never double-posts with the 30-day scheduled plan ending 2026-12-28; **manual Send Now bypasses that guard by design** (explicit owner action) with a double-post guard; one tap sends exactly one post (the first queued post, or the tapped post) — never all of them — and the reply states how many posts remain queued. Token only from GitHub Secret `TELEGRAM_BOT_TOKEN`, never in the repo. **Panel v2.2 (Persian):** inline-keyboard menu in private Telegram DM — main menu (queue / today's posts / manual post / send-next-now / pause-resume / forward / settings / stats), a separate Settings section (hours / forward / media / password), per-post Send Now + edit / skip / delete buttons; all replies in Persian; old text commands still work as fallback; gated to owner Telegram ID 100135841. `panel/index.html` is a read-only Persian RTL glassmorphism dashboard with seven separate cards (dashboard, today's posts, queue, manual post, media, settings, stats). Auto-forward to DNBLMGP (`-1002115697205`) after 180s, max 2/day; the bot is a member of that group. On 2026-12-02 the second forward of the day failed once with `MESSAGE_ID_INVALID` while the identical call had succeeded minutes earlier, so v2.2 retries a failed forward once after 30s and records persistent failures in `data/stats.json` (`forward_failures`); failed messages are never re-forwarded without Erfan's say-so. **Media schedule:** photo 5 days/week (Sat–Wed) as one of the 4 daily posts; sources are Unsplash photos (Unsplash License) — Pinterest is discovery only, never copyrighted material. Music is PAUSED (Erfan 2026-12-02); the future music source is his Spotify playlist "My Destiny" (https://open.spotify.com/playlist/0lfnjqbUyhDJ4IbFvXaw7e), recorded in README only — no Spotify downloading is implemented, and commercial tracks are never reposted as audio files. `data/media-library.json` holds 5 photo candidates (none usable yet, no verified download link) + 1 paused music candidate, so the bot falls back to text and records it. Media catalogued in `data/media-import.json` (856 items) but not postable yet without the actual media files. Bot API exposes no view/reaction counts, so stats record links only, never invented numbers. The workflow file is at `.github/workflows/post.yml` (moved there by Erfan on 2026-12-02).

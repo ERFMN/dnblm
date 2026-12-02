@@ -167,7 +167,7 @@ Promise.all([load('../data/config.json'),load('../data/state.json'),load('../dat
   document.getElementById('today').innerHTML =
     (isToday?`<p class="muted" style="margin-top:0">امروز — ${esc(todayStr)}</p>`:`<p class="muted" style="margin-top:0">برای امروز صف تازه‌ای ساخته نشده است — پست‌های روز بعد — ${esc(q.date||'—')}</p>`) +
     (todayItems.length
-      ? '<tr><th>متن</th><th>نوع</th><th>وضعیت</th></tr>'+todayItems.map((i,n)=>`<tr><td>${n+1}. ${esc(i.text||'')}</td><td><span class="tag ${i.source==='similar'?'similar':(i.source==='manual'?'manual':'')}">${i.source==='archive'?'آرشیو':(i.source==='similar'?'مشابه':'دستی')}</span></td><td>${statusFa[i.status]||esc(i.status||'')}</td></tr>`).join('')
+      ? '<tr><th>متن</th><th>نوع</th><th>وضعیت</th></tr>'+todayItems.map((i,n)=>`<tr><td>${n+1}. ${esc(i.text||'')}</td><td><span class="tag ${i.source==='similar'?'similar':(i.source==='manual'?'manual':'')}">${i.source==='archive'?'آرشیو':(i.source==='similar'?'مشابه +':'دستی +')}</span></td><td>${statusFa[i.status]||esc(i.status||'')}</td></tr>`).join('')
       : '<tr><td>صف خالی است.</td></tr>');
   const libItems=(lib.items||[]);
   const usable=libItems.filter(i=>i.source_url||i.file_id||i.file);
@@ -184,7 +184,7 @@ Promise.all([load('../data/config.json'),load('../data/state.json'),load('../dat
   document.getElementById('queue').innerHTML = items.length
     ? '<tr><th>#</th><th>نوع</th><th>متن</th></tr>'+items.map((i,n)=>{
         const cls=i.source==='similar'?'similar':(i.source==='manual'?'manual':'');
-        const label=i.source==='archive'?'آرشیو':(i.source==='similar'?'مشابه':'دستی');
+        const label=i.source==='archive'?'آرشیو':(i.source==='similar'?'مشابه +':'دستی +');
         return `<tr><td>${n+1}</td><td><span class="tag ${cls}">${label}</span></td><td>${esc(i.text||'')}</td></tr>`;}).join('')
     : '<tr><td>صف خالی است — پست بعدی خودکار انتخاب می‌شود (۲ آرشیو + ۲ مشابه).</td></tr>';
   const posts=(s.posts||[]).slice(-20).reverse();

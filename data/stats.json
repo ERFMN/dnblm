@@ -1,1 +1,33 @@
-{"note":"Per-post stats. views and reactions are null because the Telegram Bot API does not expose channel view/reaction counts. Read views/reactions in the channel itself. Each post records its link so Erfan can check it.","posts":[],"totals":{"archive":0,"forwards":0,"posts":0,"similar":0}}
+{
+  "note": "Per-post stats. views and reactions are null because the Telegram Bot API does not expose channel view/reaction counts. Read views/reactions in the channel itself. Each post records its link so Erfan can check it.",
+  "posts": [
+    {
+      "message_id": 4596,
+      "date": "2026-12-02",
+      "link": "https://t.me/DNBLM/4596",
+      "source": "archive",
+      "item_id": "arch-2017-11-11-2",
+      "text_preview": "شما مثه من نباشید",
+      "views": null,
+      "reactions": null,
+      "note": "views/reactions are not available via the Bot API"
+    },
+    {
+      "message_id": 4597,
+      "date": "2026-12-02",
+      "link": "https://t.me/DNBLM/4597",
+      "source": "archive",
+      "item_id": "arch-2017-11-11-3",
+      "text_preview": "شما مثه من نباشید\nاگه یکیو دوست دارید بهش نگید :)",
+      "views": null,
+      "reactions": null,
+      "note": "views/reactions are not available via the Bot API"
+    }
+  ],
+  "totals": {
+    "archive": 0,
+    "forwards": 0,
+    "posts": 0,
+    "similar": 0
+  }
+}

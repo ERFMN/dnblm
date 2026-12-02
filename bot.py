@@ -18,7 +18,14 @@ Modes:
 Rules (Erfan, 2026-12-02):
   * 4 posts per day: 2 from the DNBLM archive + 2 NEW similar posts in the
     same style. Never present a "similar" post as an archive repost.
-  * Format ALWAYS: text, blank line, then @DNBLM on its own line.
+  * Archive (v2.2, Erfan's correction): data/archive.json holds ONLY posts
+    from the export that originally carried the @DNBLM tag (801 unique
+    posts, 2023-05-28 to 2026-11-30). Daily archive picks are RANDOM,
+    never oldest-first and never sequential/adjacent in archive order.
+  * Format ALWAYS: text, blank line, then the tag on its own line.
+    Archive posts end with "@DNBLM". Similar posts (written by Murph)
+    and manual panel posts end with "@DNBLM | +" so Erfan can tell how
+    they were written. The tag is never on the same line as the text.
   * Random hours in 09:00-24:00 Tehran, minimum 120 minutes between posts.
   * PAUSED by default. data/config.json has enabled=false and
     start_date="2026-12-29", so the bot posts NOTHING while the existing
@@ -70,10 +77,15 @@ Panel v2.1 (primary control): private chat with @dnblm_bot.
   the daily cap is not reached.
 
 Forwarding: after a channel post, the bot forwards it to DNBLMGP
-(-1002115697205) after a delay, capped at 2 forwards/day. The bot is
-currently NOT a member of that group (status "left", checked 2026-12-02),
-so forwarding fails until Erfan adds @dnblm_bot to the group. A failed
-forward never blocks the channel post. Never forward to TrustDNBLM.
+(-1002115697205) after a delay, capped at 2 forwards/day. The bot IS a
+member of that group (Erfan added it 2026-12-02; first forward
+2026-12-02 ok). A failed forward never blocks the channel post and is
+recorded in data/stats.json under "forward_failures"; a failed forward
+is retried once after 30s (2026-12-02 the second forward of the day
+failed once with "MESSAGE_ID_INVALID" while the identical call had
+succeeded minutes earlier for the previous post, so the retry covers a
+transient Telegram-side rejection). Never forward to TrustDNBLM, and
+never re-forward a message without Erfan's say-so.
 
 Stats: the Telegram Bot API does NOT expose view/reaction counts for
 channel posts, so data/stats.json records what the API can provide
@@ -101,6 +113,12 @@ CHANNEL_ID = -1001363434981
 CHANNEL_USERNAME = "DNBLM"
 BOT_ID = 9183823986
 TAG = "@DNBLM"
+TAG_SIMILAR = "@DNBLM | +"  # footer for Murph-written posts (similar/manual)
+
+
+def footer_for(source):
+    """Archive posts end with @DNBLM; similar/manual posts with @DNBLM | +."""
+    return TAG_SIMILAR if source in ("similar", "manual") else TAG
 
 
 def load_json(path, default):
@@ -159,11 +177,16 @@ def now_tehran():
     return datetime.now(TEHRAN)
 
 
-def format_post(text):
-    """Text, blank line, then @DNBLM on its own line. Always."""
-    clean = re.sub(r"(?m)^\s*@DNBLM\s*$", "", text or "").strip()
-    clean = re.sub(r"\s*@DNBLM\s*$", "", clean).strip()
-    return f"{clean}\n\n{TAG}"
+def format_post(text, source="archive"):
+    """Text, blank line, then the tag on its own line. Always.
+
+    Archive posts: "@DNBLM". Similar/manual posts (Murph-written):
+    "@DNBLM | +". Any footer already in the text is stripped first so
+    a re-posted or edited text never gets a doubled footer.
+    """
+    clean = re.sub(r"(?m)^\s*@DNBLM\s*(\|\s*\+)?\s*$", "", text or "").strip()
+    clean = re.sub(r"\s*@DNBLM\s*(\|\s*\+)?\s*$", "", clean).strip()
+    return f"{clean}\n\n{footer_for(source)}"
 
 
 # ---------------------------------------------------------------- Telegram API
@@ -203,8 +226,8 @@ def encode_multipart(fields, files):
     return bytes(out), f"multipart/form-data; boundary={boundary}"
 
 
-def send_text(chat_id, text):
-    return api("sendMessage", {"chat_id": chat_id, "text": format_post(text),
+def send_text(chat_id, text, source="archive"):
+    return api("sendMessage", {"chat_id": chat_id, "text": format_post(text, source),
                                "disable_web_page_preview": True})
 
 
@@ -221,14 +244,16 @@ def download_media_bytes(url, max_bytes=10 * 1024 * 1024):
     return data
 
 
-def send_media(item):
+def send_media(item, source="similar"):
     """item: {type: photo|audio, file_id?: str, file?: repo path,
     source_url?: str, caption?: str}. Priority: file_id, then repo file,
     then download from source_url (Unsplash / royalty-free library).
     The audio branch is dormant: music is paused (Erfan 2026-12-02),
     the schedule never produces an "audio" day, so sendAudio is
-    never called by do_post. Kept only as generic media plumbing."""
-    caption = format_post(item.get("caption", ""))
+    never called by do_post. Kept only as generic media plumbing.
+    The caption footer follows `source` (media captions are new
+    content, so the default is the "@DNBLM | +" footer)."""
+    caption = format_post(item.get("caption", ""), source)
     method = "sendPhoto" if item["type"] == "photo" else "sendAudio"
     field = "photo" if item["type"] == "photo" else "audio"
     if item.get("file_id"):
@@ -273,12 +298,37 @@ def forward_to_groups(message_id, cfg, state):
         res = api("forwardMessage", {"chat_id": target["chat_id"],
                                      "from_chat_id": CHANNEL_ID, "message_id": message_id})
         ok = bool(res.get("ok"))
+        if not ok:
+            # 2026-12-02: the second forward of the day failed once with
+            # "MESSAGE_ID_INVALID" while the identical call had succeeded
+            # minutes earlier — a transient Telegram-side rejection.
+            # Retry once after 30s before giving up.
+            print(f"[forward] {target.get('name')}: failed ({res.get('description', '')}), retrying once in 30s")
+            time.sleep(30)
+            res = api("forwardMessage", {"chat_id": target["chat_id"],
+                                         "from_chat_id": CHANNEL_ID, "message_id": message_id})
+            ok = bool(res.get("ok"))
         results.append({"target": target.get("name"), "chat_id": target["chat_id"],
-                        "ok": ok, "description": res.get("description", "")})
+                        "ok": ok, "description": res.get("description", ""),
+                        "message_id": message_id})
         if ok:
             state["today_forwards"] = state.get("today_forwards", 0) + 1
         print(f"[forward] {target.get('name')}: ok={ok} {res.get('description', '')}")
     return results
+
+
+def record_forward_results(stats, results):
+    """Record failed forwards in stats so they are visible in the panel
+    instead of only in the run log. Never re-forwards anything."""
+    for r in results or []:
+        if not r.get("ok"):
+            stats.setdefault("forward_failures", []).append({
+                "date": now_tehran().date().isoformat(),
+                "message_id": r.get("message_id"),
+                "target": r.get("target"),
+                "description": r.get("description", ""),
+                "note": "not re-forwarded; retry once already attempted in-run",
+            })
 
 
 # ---------------------------------------------------------------- picking
@@ -419,12 +469,13 @@ def do_post():
         if usable:
             item = usable[0]
             caption = (item.get("caption") or "").strip()
+            cap_source = "similar"  # media captions are new content
             if not caption:
-                _, cap_item = pick_next(cfg, state)
+                cap_source, cap_item = pick_next(cfg, state)
                 caption = (cap_item or {}).get("text", "") if cap_item else ""
             send_item = dict(item)
             send_item["caption"] = caption
-            res = send_media(send_item)
+            res = send_media(send_item, cap_source)
             if not res.get("ok"):
                 print(f"[post] media failed: {res.get('description')}, falling back to text")
                 _record_media_fallback(state, stats, kind)
@@ -435,7 +486,7 @@ def do_post():
                             {"id": item["id"], "caption": caption}, mid)
                 state["today_media"] = kind
                 print(f"[post] media posted ({kind}): {mid} https://t.me/{CHANNEL_USERNAME}/{mid}")
-                forward_to_groups(mid, cfg, state)
+                record_forward_results(stats, forward_to_groups(mid, cfg, state))
                 save_json(DATA / "state.json", state)
                 save_json(DATA / "stats.json", stats)
                 return 0
@@ -448,7 +499,7 @@ def do_post():
         print("[post] no unused archive/similar posts left; add more to data/archive.json or data/similar.json")
         save_json(DATA / "state.json", state)
         return 0
-    res = send_text(CHANNEL_ID, item.get("text", ""))
+    res = send_text(CHANNEL_ID, item.get("text", ""), source)
     if not res.get("ok"):
         print(f"[post] send failed: {res.get('description')}")
         save_json(DATA / "state.json", state)
@@ -456,7 +507,7 @@ def do_post():
     mid = res["result"]["message_id"]
     record_post(state, stats, source, item, mid)
     print(f"[post] posted ({source}): {mid} https://t.me/{CHANNEL_USERNAME}/{mid}")
-    forward_to_groups(mid, cfg, state)
+    record_forward_results(stats, forward_to_groups(mid, cfg, state))
     save_json(DATA / "state.json", state)
     save_json(DATA / "stats.json", stats)
     return 0
@@ -518,7 +569,7 @@ def _main_menu_kb(cfg):
     ])
 
 
-SOURCE_LABEL = {"archive": "🗄️ آرشیو", "similar": "✨ مشابه", "manual": "✍️ دستی"}
+SOURCE_LABEL = {"archive": "🗄️ آرشیو", "similar": "✨ مشابه +", "manual": "✍️ دستی +"}
 STATUS_LABEL = {"queued": "در صف", "posted": "ارسال شده",
                 "skipped": "رد شده", "deleted": "حذف شده"}
 
@@ -733,13 +784,22 @@ def _forward_text(cfg, state):
 
 
 def _stats_text(cfg, state):
+    stats = load_json(DATA / "stats.json", {"posts": []})
+    fails = stats.get("forward_failures", [])
+    fail_line = ""
+    if fails:
+        last = fails[-1]
+        fail_line = (f"\n⚠️ فوروارد ناموفق: {len(fails)} مورد — آخرین مورد پیام "
+                     f"{last.get('message_id')} به {last.get('target')} "
+                     f"({last.get('description', '')})؛ دوباره فوروارد نمی‌شود.")
     return (
         "📊 آمار\n"
         "━━━━━━━━━━━━━━\n"
         f"کل پست‌ها: {state.get('total_posts', 0)}\n"
         f"امروز: {state.get('today_total', 0)}/{cfg.get('posts_per_day')}"
         f"  (آرشیو {state.get('today_archive', 0)}، مشابه {state.get('today_similar', 0)})\n"
-        f"فوروارد امروز: {state.get('today_forwards', 0)}\n"
+        f"فوروارد امروز: {state.get('today_forwards', 0)}"
+        f"{fail_line}\n"
         "بازدید و واکنش از طریق Bot API در دسترس نیست؛ برای آن‌ها پست را در خود کانال ببینید."
     )
 
@@ -844,7 +904,7 @@ def _send_now(item_id, cfg, state, chat_id, message_id):
     queued_before = [q for q in queue.get("items", []) if q.get("status") == "queued"]
     was_first = bool(queued_before) and queued_before[0].get("id") == item_id
     source = item.get("source", "archive")
-    res = send_text(CHANNEL_ID, item.get("text", ""))
+    res = send_text(CHANNEL_ID, item.get("text", ""), source)
     if not res.get("ok"):
         panel_edit(chat_id, message_id,
                    f"❌ ارسال ناموفق شد: {res.get('description', '')}\nدوباره امتحان کنید.",
@@ -857,7 +917,7 @@ def _send_now(item_id, cfg, state, chat_id, message_id):
     save_json(DATA / "state.json", state)
     save_json(DATA / "stats.json", stats)
     # Forward in the SAME run, after the usual delay (see README).
-    forward_to_groups(mid, cfg, state)
+    record_forward_results(stats, forward_to_groups(mid, cfg, state))
     save_json(DATA / "state.json", state)
     save_json(DATA / "stats.json", stats)
     link = f"https://t.me/{CHANNEL_USERNAME}/{mid}"
@@ -928,7 +988,7 @@ def _handle_callback(upd, cfg, state):
         _set_pending(state, sender_id, "add")
         panel_edit(chat_id, message_id,
                    "✍️ پست دستی\n━━━━━━━━━━━━━━\nمتن پست را در یک پیام بفرستید.\n"
-                   "پست به ابتدای صف می‌رود و با تگ @DNBLM منتشر می‌شود.",
+                   "پست به ابتدای صف می‌رود و با تگ @DNBLM | + منتشر می‌شود.",
                    _kb([[("❌ لغو", "m:main")]]))
     elif data == "s:hours":
         _set_pending(state, sender_id, "hours")
@@ -1168,14 +1228,36 @@ def do_status():
     return 0
 
 
+def _random_picks(items, posted_ids, n):
+    """Random picks, never adjacent in the original list order.
+
+    Resamples until the picked items are not neighbours in `items`
+    (so a day's queue is never two consecutive archive posts).
+    With hundreds of items and n=2 this succeeds on the first try
+    in practice; the loop is only a guard.
+    """
+    pool = unused(items, posted_ids)
+    if len(pool) <= n:
+        return pool
+    idx_by_id = {it.get("id"): i for i, it in enumerate(items)}
+    for _ in range(100):
+        picks = random.sample(pool, n)
+        idx = sorted(idx_by_id.get(p.get("id"), -1) for p in picks)
+        if all(b - a > 1 for a, b in zip(idx, idx[1:])):
+            return picks
+    return picks
+
+
 def do_generate_queue(date_str):
     cfg = load_config()
     state = load_state()
     archive = load_json(DATA / "archive.json", {"posts": []}).get("posts", [])
     similar = load_json(DATA / "similar.json", {"posts": []}).get("posts", [])
     posted = set(state.get("posted_ids", []))
-    arch = unused(archive, posted)[:cfg["archive_per_day"]]
-    sim = unused(similar, posted)[:cfg["similar_per_day"]]
+    # v2.2 (Erfan 2026-12-02): RANDOM picks, never oldest-first and
+    # never two adjacent posts from the archive in one day.
+    arch = _random_picks(archive, posted, cfg["archive_per_day"])
+    sim = _random_picks(similar, posted, cfg["similar_per_day"])
     queue = {"date": date_str, "items": []}
     for i, p in enumerate(arch + sim):
         queue["items"].append({"id": p["id"], "source": p.get("source", "archive"),
