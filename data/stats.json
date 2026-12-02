@@ -1,0 +1,1 @@
+{"note":"Per-post stats. views and reactions are null because the Telegram Bot API does not expose channel view/reaction counts. Read views/reactions in the channel itself. Each post records its link so Erfan can check it.","posts":[],"totals":{"archive":0,"forwards":0,"posts":0,"similar":0}}
