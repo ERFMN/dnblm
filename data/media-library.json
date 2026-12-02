@@ -222,6 +222,48 @@
       "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
     },
     {
+      "id": "user-002",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Mirror and bunny — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-002.png",
+      "file_id": "",
+      "caption": "بعضی وقتا آینه چیزایی نشون میده که تو نمیبینی",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-003",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Figure behind the blinds — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-003.png",
+      "file_id": "",
+      "caption": "پشت پرده همیشه یکی هست",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-004",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Hands through the curtain — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-004.png",
+      "file_id": "",
+      "caption": "دستا از پرده رد میشن",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
       "artist": "AtlasAudio",
       "caption": "یه وقتایی سکوت، خودش یه آهنگه",
       "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
