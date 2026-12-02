@@ -264,6 +264,48 @@
       "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
     },
     {
+      "id": "user-005",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Red figure in the sea — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-005.png",
+      "file_id": "",
+      "caption": "تنها که باشی بیشتر دیده میشی",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-006",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Lone boat in the fog — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-006.png",
+      "file_id": "",
+      "caption": "دریا که بزرگه قایق کوچیکه",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-007",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Black hole — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-007.png",
+      "file_id": "",
+      "caption": "بعضی چیزا همه چیو میکشن تو خودشون",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
       "artist": "AtlasAudio",
       "caption": "یه وقتایی سکوت، خودش یه آهنگه",
       "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
