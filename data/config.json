@@ -17,7 +17,7 @@
   "media_every_n_posts": 5,
   "min_gap_minutes": 120,
   "owner_telegram_id": 100135841,
-  "panel_password_sha256": "",
+  "panel_password_sha256": "3d79eb0ed04ccd8d56d3b6b8553c0f833fd978fe91d80ba071592e5e24cb7d9a",
   "posts_per_day": 4,
   "similar_per_day": 2,
   "start_date": "2026-12-29",
