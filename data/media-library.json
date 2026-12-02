@@ -208,6 +208,20 @@
       "status": "usable — verified download 2026-12-02, Unsplash License"
     },
     {
+      "id": "user-001",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "Mirror in the sea — user-provided taste reference",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-001.png",
+      "file_id": "",
+      "caption": "آینه که باشه صورت لازم نیست",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
       "artist": "AtlasAudio",
       "caption": "یه وقتایی سکوت، خودش یه آهنگه",
       "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
