@@ -1,1 +1,27 @@
-{"archive_per_day":2,"channel_id":-1001363434981,"channel_username":"DNBLM","enabled":false,"forward_delay_seconds":180,"forward_max_per_day":2,"forward_targets":[{"chat_id":-1002115697205,"enabled":true,"name":"DNBLMGP"}],"forwarding_enabled":true,"media_enabled":true,"media_every_n_posts":5,"min_gap_minutes":120,"owner_telegram_id":null,"panel_password_sha256":"","posts_per_day":4,"similar_per_day":2,"start_date":"2026-12-29","timezone":"Asia/Tehran","window_end":"24:00","window_start":"09:00"}
+{
+  "archive_per_day": 2,
+  "channel_id": -1001363434981,
+  "channel_username": "DNBLM",
+  "enabled": false,
+  "forward_delay_seconds": 180,
+  "forward_max_per_day": 2,
+  "forward_targets": [
+    {
+      "chat_id": -1002115697205,
+      "enabled": true,
+      "name": "DNBLMGP"
+    }
+  ],
+  "forwarding_enabled": true,
+  "media_enabled": true,
+  "media_every_n_posts": 5,
+  "min_gap_minutes": 120,
+  "owner_telegram_id": 100135841,
+  "panel_password_sha256": "",
+  "posts_per_day": 4,
+  "similar_per_day": 2,
+  "start_date": "2026-12-29",
+  "timezone": "Asia/Tehran",
+  "window_end": "24:00",
+  "window_start": "09:00"
+}
