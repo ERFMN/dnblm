@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-DNBLM smart Telegram bot — v2.
+DNBLM smart Telegram bot — v2.1.
+
+Posts to the Telegram channel @DNBLM (id -1001363434981) via @dnblm_bot
+(id 9183823986). No external dependencies, Python standard library only.
 
 Posts to the Telegram channel @DNBLM (id -1001363434981) via @dnblm_bot
 (id 9183823986). No external dependencies, Python standard library only.
@@ -24,17 +27,47 @@ Rules (Erfan, 2026-12-02):
   * The bot token comes ONLY from the TELEGRAM_BOT_TOKEN environment
     variable (GitHub Secret in Actions). It is NEVER in code, files or logs.
 
-Panel v2 (primary control): private chat with @dnblm_bot.
+Panel v2.1 (primary control): private chat with @dnblm_bot.
   Persian inline-keyboard menu with glass-style labelled buttons:
-  main menu (queue / manual post / pause-resume / forward / settings /
-  stats), a separate Settings section (hours / forward / media /
-  password), and per-post edit / skip / delete buttons in the queue.
-  All replies are in Persian. Old text commands still work as fallback.
+  main menu (queue / today's posts / manual post / send-next-now /
+  pause-resume / forward / settings / stats), a separate Settings
+  section (hours / forward / media / password), and per-post edit /
+  skip / delete buttons in the queue. All replies are in Persian.
+  Old text commands still work as fallback.
   Owner is discovered on first /start in a private chat and stored in
   data/config.json as owner_telegram_id (100135841). Only that Telegram
   ID can use the panel. Web dashboard panel/index.html is a read-only
   glassmorphism view; it is NOT the secure control surface. See
   README.md for the password rule.
+
+  Panel layout rule (v2.1): every section uses the same clean layout —
+  one Persian header, one separator line, a short numbered list, one
+  action row per post, and a single «◀️ بازگشت» back button. No
+  duplicated help text. Main menu: at most 2 buttons per row.
+
+  «📅 پست‌های امروز» (m:today): shows the posts scheduled for today
+  (number, source label, first 100 chars, status). If there is no
+  queue for today yet, it says so and shows the next queue date's
+  posts instead, labelled as the next day. Queue items carry only a
+  date, so no clock times are shown or invented.
+
+  «🚀 ارسال همین الان» (Send Now): each queued post has a send-now
+  button (callback "send:<item_id>", and "send:next" for the first
+  queued post). Tapping it posts THAT post to @DNBLM immediately.
+  ONE TAP = EXACTLY ONE POST (Erfan 2026-12-02): "send:next" sends
+  only the first queued post of the day, never all of them; after the
+  send that post is marked posted and leaves the pending list, so the
+  next tap sends the NEW first post. There is no send-all button or
+  code path. The reply states how many posts remain queued
+  («فقط پست اول ارسال شد، ۳ پست دیگر در صف ماندند»).
+  Send Now is an explicit owner action, so it bypasses the start_date
+  (2026-12-29) and enabled=false guards by design. Double-post guard:
+  the item id is checked against the queue status and posted_ids, and
+  the menu message is edited to the result, so a second tap replies
+  «قبلاً ارسال شده» and posts nothing. After a manual send, the
+  forward happens in the SAME run, after the usual 180s delay
+  (same as the scheduled post flow), if forwarding is enabled and
+  the daily cap is not reached.
 
 Forwarding: after a channel post, the bot forwards it to DNBLMGP
 (-1002115697205) after a delay, capped at 2 forwards/day. The bot is
@@ -106,6 +139,11 @@ def load_config():
     cfg.setdefault("forward_targets", [{"chat_id": -1002115697205, "name": "DNBLMGP", "enabled": True}])
     cfg.setdefault("media_enabled", True)
     cfg.setdefault("media_every_n_posts", 5)
+    cfg.setdefault("photo_days_per_week", 5)
+    cfg.setdefault("photo_weekdays", [5, 6, 0, 1, 2])  # Sat, Sun, Mon, Tue, Wed
+    # Music is PAUSED (Erfan 2026-12-02 «بیخیالش شو فعلا»): no music
+    # config keys, no music day in the schedule. The Spotify playlist
+    # «My Destiny» is recorded in README only, as a future source.
     return cfg
 
 
@@ -170,21 +208,48 @@ def send_text(chat_id, text):
                                "disable_web_page_preview": True})
 
 
+def download_media_bytes(url, max_bytes=10 * 1024 * 1024):
+    """Download a media file from an approved source URL (Unsplash photo
+    or a royalty-free music library). Returns bytes, or raises."""
+    req = urllib.request.Request(url, headers={"User-Agent": "dnblm-bot/2.1"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"media file too large: {url}")
+    if not data:
+        raise ValueError(f"empty download: {url}")
+    return data
+
+
 def send_media(item):
-    """item: {type: photo|audio, file_id?: str, file?: repo path, caption?: str}"""
+    """item: {type: photo|audio, file_id?: str, file?: repo path,
+    source_url?: str, caption?: str}. Priority: file_id, then repo file,
+    then download from source_url (Unsplash / royalty-free library).
+    The audio branch is dormant: music is paused (Erfan 2026-12-02),
+    the schedule never produces an "audio" day, so sendAudio is
+    never called by do_post. Kept only as generic media plumbing."""
     caption = format_post(item.get("caption", ""))
-    if item.get("file_id"):
-        method = "sendPhoto" if item["type"] == "photo" else "sendAudio"
-        field = "photo" if item["type"] == "photo" else "audio"
-        return api(method, {"chat_id": CHANNEL_ID, field: item["file_id"], "caption": caption})
-    path = ROOT / item.get("file", "")
-    if not path.is_file():
-        return {"ok": False, "description": f"media file not found: {item.get('file')}"}
     method = "sendPhoto" if item["type"] == "photo" else "sendAudio"
     field = "photo" if item["type"] == "photo" else "audio"
-    mime = "image/jpeg" if item["type"] == "photo" else "audio/mpeg"
-    return api(method, {"chat_id": CHANNEL_ID, "caption": caption},
-               files={field: (path.name, path.read_bytes(), mime)})
+    if item.get("file_id"):
+        return api(method, {"chat_id": CHANNEL_ID, field: item["file_id"], "caption": caption})
+    if item.get("file"):
+        path = ROOT / item["file"]
+        if not path.is_file():
+            return {"ok": False, "description": f"media file not found: {item.get('file')}"}
+        mime = "image/jpeg" if item["type"] == "photo" else "audio/mpeg"
+        return api(method, {"chat_id": CHANNEL_ID, "caption": caption},
+                   files={field: (path.name, path.read_bytes(), mime)})
+    if item.get("source_url"):
+        try:
+            data = download_media_bytes(item["source_url"])
+        except Exception as e:
+            return {"ok": False, "description": f"media download failed: {e}"}
+        mime = "image/jpeg" if item["type"] == "photo" else "audio/mpeg"
+        name = "photo.jpg" if item["type"] == "photo" else "music.mp3"
+        return api(method, {"chat_id": CHANNEL_ID, "caption": caption},
+                   files={field: (name, data, mime)})
+    return {"ok": False, "description": "media item has no file_id, file or source_url"}
 
 
 def forward_to_groups(message_id, cfg, state):
@@ -320,6 +385,16 @@ def record_post(state, stats, source, item, message_id):
         save_json(DATA / "queue.json", queue)
 
 
+def _record_media_fallback(state, stats, kind):
+    """A media day with no usable media file: count it, do not invent one."""
+    stats.setdefault("totals", {})["media_fallbacks"] = \
+        stats.get("totals", {}).get("media_fallbacks", 0) + 1
+    stats["totals"]["last_media_fallback"] = {
+        "date": now_tehran().date().isoformat(), "kind": kind,
+        "note": "no usable media file (no file_id, no file in repo); posted text instead",
+    }
+
+
 def do_post():
     cfg = load_config()
     state = load_state()
@@ -327,31 +402,47 @@ def do_post():
     today = now_tehran().date().isoformat()
     if state.get("today") != today:
         state.update({"today": today, "today_archive": 0, "today_similar": 0,
-                      "today_total": 0, "today_forwards": 0})
+                      "today_total": 0, "today_forwards": 0, "today_media": None})
     ok, reason = should_post_now(cfg, state)
     print(f"[post] {today} {now_tehran().strftime('%H:%M')} Tehran: {reason}")
     if not ok:
         save_json(DATA / "state.json", state)
         return 0
-    # Media slot: every Nth post overall, if a media item is available.
-    media = load_json(DATA / "media.json", {"items": []}).get("items", [])
-    media_unused = [m for m in media if m.get("id") not in set(state.get("posted_ids", []))]
-    use_media = (cfg.get("media_enabled") and media_unused
-                 and (state.get("total_posts", 0) + 1) % cfg.get("media_every_n_posts", 5) == 0)
-    if use_media:
-        item = media_unused[0]
-        res = send_media(item)
-        if not res.get("ok"):
-            print(f"[post] media failed: {res.get('description')}, falling back to text")
-            use_media = False
+    # Media slot (schedule, not every-Nth): on photo days the FIRST
+    # post of the day is the media post, replacing one text post — the
+    # daily total stays 4. If no usable media exists, fall back to text
+    # and record the fallback once per day (never invent a file_id).
+    # Music is paused (Erfan 2026-12-02): no audio day in the schedule.
+    kind = media_kind_for_today(cfg) if cfg.get("media_enabled") else None
+    if kind and not state.get("today_media"):
+        usable = usable_media_items(kind)
+        if usable:
+            item = usable[0]
+            caption = (item.get("caption") or "").strip()
+            if not caption:
+                _, cap_item = pick_next(cfg, state)
+                caption = (cap_item or {}).get("text", "") if cap_item else ""
+            send_item = dict(item)
+            send_item["caption"] = caption
+            res = send_media(send_item)
+            if not res.get("ok"):
+                print(f"[post] media failed: {res.get('description')}, falling back to text")
+                _record_media_fallback(state, stats, kind)
+                state["today_media"] = f"fallback:{kind}"
+            else:
+                mid = res["result"]["message_id"]
+                record_post(state, stats, "similar",
+                            {"id": item["id"], "caption": caption}, mid)
+                state["today_media"] = kind
+                print(f"[post] media posted ({kind}): {mid} https://t.me/{CHANNEL_USERNAME}/{mid}")
+                forward_to_groups(mid, cfg, state)
+                save_json(DATA / "state.json", state)
+                save_json(DATA / "stats.json", stats)
+                return 0
         else:
-            mid = res["result"]["message_id"]
-            record_post(state, stats, "similar", {"id": item["id"], "caption": item.get("caption", "")}, mid)
-            print(f"[post] media posted: {mid} https://t.me/{CHANNEL_USERNAME}/{mid}")
-            forward_to_groups(mid, cfg, state)
-            save_json(DATA / "state.json", state)
-            save_json(DATA / "stats.json", stats)
-            return 0
+            print(f"[post] media day ({kind}) but no usable media item; falling back to text")
+            _record_media_fallback(state, stats, kind)
+            state["today_media"] = f"fallback:{kind}"
     source, item = pick_next(cfg, state)
     if not item:
         print("[post] no unused archive/similar posts left; add more to data/archive.json or data/similar.json")
@@ -381,8 +472,10 @@ def do_post():
 # فایل می‌رود، نه در پیام برگشتی نمایش داده می‌شود.
 PANEL_HELP = (
     "🎛️ پنل DNBLM — راهنما\n"
+    "━━━━━━━━━━━━━━\n"
     "دکمه‌ها را بزنید یا دستور بفرستید:\n"
     "/panel — منوی اصلی\n"
+    "/today — پست‌های امروز\n"
     "/queue — صف پست‌ها\n"
     "/pause — توقف\n"
     "/resume — شروع (از ۲۰۲۶-۱۲-۲۹)\n"
@@ -392,7 +485,8 @@ PANEL_HELP = (
     "/delete <شماره> — حذف\n"
     "/hours <شروع>-<پایان> — مثلا /hours 10:00-23:00\n"
     "/setpassword <رمز> — رمز پنل وب (فقط هش ذخیره می‌شود)\n"
-    "/stats — آمار"
+    "/stats — آمار\n"
+    "ارسال فوری: در بخش «صف» یا «پست‌های امروز»، دکمه‌ی «🚀 ارسال همین الان» پست را همان لحظه می‌فرستد."
 )
 
 
@@ -417,9 +511,152 @@ def _main_menu_text(cfg, state):
 def _main_menu_kb(cfg):
     toggle = "⏸️ توقف ربات" if cfg.get("enabled") else "▶️ شروع ربات"
     return _kb([
-        [("📋 صف پست‌ها", "m:queue"), ("✍️ پست دستی", "m:add")],
+        [("📋 صف پست‌ها", "m:queue"), ("📅 پست‌های امروز", "m:today")],
+        [("✍️ پست دستی", "m:add"), ("🚀 ارسال بعدی همین الان", "send:next")],
         [(toggle, "m:toggle"), ("🔁 فوروارد", "m:forward")],
         [("⚙️ تنظیمات", "m:settings"), ("📊 آمار", "m:stats")],
+    ])
+
+
+SOURCE_LABEL = {"archive": "🗄️ آرشیو", "similar": "✨ مشابه", "manual": "✍️ دستی"}
+STATUS_LABEL = {"queued": "در صف", "posted": "ارسال شده",
+                "skipped": "رد شده", "deleted": "حذف شده"}
+
+
+def _post_lines(items):
+    """One numbered line per post: number, source, first 100 chars, status."""
+    lines = []
+    for i, q in enumerate(items, 1):
+        kind = SOURCE_LABEL.get(q.get("source"), q.get("source"))
+        status = STATUS_LABEL.get(q.get("status"), q.get("status"))
+        lines.append(f"{i}. {kind} — {status}\n{(q.get('text') or '')[:100]}")
+    return lines
+
+
+def _today_items():
+    """Return (is_today, date_label, items) for the Today view.
+
+    Queue items carry only a date (no clock time), so no times are shown.
+    If there is no queue for today, the next queue date's items are
+    returned instead, labelled as the next day.
+    """
+    queue = load_json(DATA / "queue.json", {"items": []})
+    today = now_tehran().date().isoformat()
+    qdate = queue.get("date") or ""
+    items = queue.get("items", [])
+    if qdate == today:
+        return True, today, items
+    return False, (qdate or "—"), items
+
+
+def _today_text():
+    is_today, date_label, items = _today_items()
+    if is_today:
+        lines = [f"📅 پست‌های امروز — {date_label}", "━━━━━━━━━━━━━━"]
+    else:
+        lines = ["📅 پست‌های امروز", "━━━━━━━━━━━━━━",
+                 "برای امروز صف تازه‌ای ساخته نشده است.",
+                 f"پست‌های روز بعد — {date_label}:"]
+    if not items:
+        lines.append("صف خالی است — پست بعدی خودکار انتخاب می‌شود (۲ آرشیو + ۲ مشابه).")
+    else:
+        lines.extend(_post_lines(items))
+    return "\n".join(lines)
+
+
+def _today_kb():
+    _, _, items = _today_items()
+    rows = []
+    for i, q in enumerate(items, 1):
+        if q.get("status") == "queued":
+            rows.append([(f"🚀 ارسال {i} همین الان", f"send:{q.get('id')}")])
+    rows.append([("◀️ بازگشت", "m:main")])
+    return _kb(rows)
+
+
+# ---------------------------------------------------------------- media schedule
+# برنامه‌ی عکس (عرفان، ۲۰۲۶-۱۲-۰۲): عکس ۵ روز در هفته — داخل همان ۴ پست
+# روزانه، نه اضافه بر آن. یک پست عکس جای یک پست متنی آن روز را می‌گیرد.
+# عددهای روز هفته پایتون است: دوشنبه ۰ … جمعه ۴، شنبه ۵، یکشنبه ۶.
+#   عکس: شنبه تا چهارشنبه (۵، ۶، ۰، ۱، ۲) — پنج روز در هفته
+#   پنجشنبه (۳) و جمعه (۴): فقط متن
+# موزیک متوقف است (عرفان، ۲۰۲۶-۱۲-۰۲ «بیخیالش شو فعلا»): هیچ روز موزیکی
+# در برنامه نیست و هیچ تنظیم موزیکی خوانده نمی‌شود. پلی‌لیست Spotify
+# «My Destiny» فقط در README به‌عنوان منبع آینده ثبت شده است.
+# محدودیت صادقانه: فعلا هیچ فایل عکسی قابل استفاده نیست. خروجی
+# تلگرام فقط ۸۵۶ مورد را در data/media-import.json کاتالوگ کرده با مسیر
+# محلی که هیچ‌وقت آپلود نشده است؛ Bot API برای رسانه به file_id واقعی یا
+# فایل واقعی نیاز دارد. پس وقتی رسانه‌ی قابل استفاده نیست، ربات به متن
+# برمی‌گردد و این برگشت در آمار ثبت می‌شود. file_id جعل نمی‌شود.
+WEEKDAY_FA = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
+
+
+def media_kind_for_today(cfg, day=None):
+    """Return "photo" or None for a given date (default: today).
+    Music is paused (Erfan 2026-12-02): there is no "audio" day."""
+    day = day or now_tehran().date()
+    wd = day.weekday()
+    if wd in cfg.get("photo_weekdays", [5, 6, 0, 1, 2]):
+        return "photo"
+    return None
+
+
+def usable_media_items(kind=None):
+    """Media entries that can actually be posted: type matches (if
+    given), not already posted, and either a file_id, a real file in
+    the repo, or a source_url (Unsplash photo — downloaded at post
+    time; audio entries exist but are never scheduled while music is
+    paused). Entries come from data/media.json AND
+    data/media-library.json. The catalog in data/media-import.json
+    does NOT count — it has only local paths that were never uploaded."""
+    entries = []
+    entries += load_json(DATA / "media.json", {"items": []}).get("items", [])
+    entries += load_json(DATA / "media-library.json", {"items": []}).get("items", [])
+    state = load_state()
+    posted = set(state.get("posted_ids", []))
+    out = []
+    for m in entries:
+        if kind and m.get("type") != kind:
+            continue
+        if m.get("id") in posted:
+            continue
+        if m.get("file_id"):
+            out.append(m)
+        elif m.get("file") and (ROOT / m["file"]).is_file():
+            out.append(m)
+        elif m.get("source_url"):
+            out.append(m)
+    return out
+
+
+def media_counts():
+    photos = usable_media_items("photo")
+    audios = usable_media_items("audio")
+    return len(photos), len(audios)
+
+
+def _media_text(cfg):
+    kind = media_kind_for_today(cfg)
+    today_kind = "📷 عکس" if kind == "photo" else "📝 فقط متن"
+    photos, _audios = media_counts()
+    fwd = "✅ روشن" if cfg.get("media_enabled") else "❌ خاموش"
+    return (
+        "📷 عکس\n"
+        "━━━━━━━━━━━━━━\n"
+        f"وضعیت: {fwd}\n"
+        f"برنامه: عکس {cfg.get('photo_days_per_week', 5)} روز در هفته (شنبه تا چهارشنبه) — پنجشنبه و جمعه فقط متن\n"
+        f"امروز: {today_kind}\n"
+        f"عکس قابل استفاده: {photos} (فعلا ۰ — فایل واقعی لازم است)\n"
+        "🎵 موزیک: فعلاً متوقف است — پلی‌لیست Spotify «My Destiny» برای بعداً در README ثبت شده است.\n"
+        "وقتی عکس قابل استفاده نیست، ربات به‌جای آن متن می‌فرستد."
+    )
+
+
+def _media_kb(cfg):
+    toggle = "📷 خاموش کردن" if cfg.get("media_enabled") else "📷 روشن کردن"
+    return _kb([
+        [(toggle, "s:media")],
+        [("◀️ بازگشت", "m:settings")],
     ])
 
 
@@ -430,22 +667,29 @@ def _queue_items():
 
 def _queue_text():
     items = _queue_items()
-    if not items:
-        return ("📋 صف پست‌ها\n━━━━━━━━━━━━━━\n"
-                "صف خالی است — پست بعدی خودکار انتخاب می‌شود\n"
-                "(۲ آرشیو + ۲ مشابه).")
     lines = ["📋 صف پست‌ها", "━━━━━━━━━━━━━━"]
-    for i, q in enumerate(items[:5], 1):
-        kind = {"archive": "🗄️ آرشیو", "similar": "✨ مشابه", "manual": "✍️ دستی"}.get(q.get("source"), q.get("source"))
-        lines.append(f"{i}. {kind}\n{(q.get('text') or '')[:90]}")
+    if not items:
+        lines.append("صف خالی است — پست بعدی خودکار انتخاب می‌شود")
+        lines.append("(۲ آرشیو + ۲ مشابه).")
+        return "\n".join(lines)
+    lines.extend(_post_lines(items[:5]))
     return "\n".join(lines)
 
 
-def _queue_kb():
+def _post_action_rows(items):
+    """One action row per queued post: Send Now on its own row, then
+    edit / skip / delete together on the next row. Max 3 buttons a row."""
     rows = []
-    for i in range(min(5, len(_queue_items()))):
-        n = i + 1
-        rows.append([(f"✏️ ویرایش {n}", f"q:edit:{n}"), (f"⏭ رد {n}", f"q:skip:{n}"), (f"🗑 حذف {n}", f"q:del:{n}")])
+    for i, q in enumerate(items[:5], 1):
+        rows.append([(f"🚀 ارسال {i} همین الان", f"send:{q.get('id')}")])
+        rows.append([(f"✏️ ویرایش {i}", f"q:edit:{i}"),
+                     (f"⏭ رد {i}", f"q:skip:{i}"),
+                     (f"🗑 حذف {i}", f"q:del:{i}")])
+    return rows
+
+
+def _queue_kb():
+    rows = _post_action_rows(_queue_items())
     rows.append([("✍️ پست دستی", "m:add"), ("◀️ بازگشت", "m:main")])
     return _kb(rows)
 
@@ -459,7 +703,7 @@ def _settings_text(cfg):
         "━━━━━━━━━━━━━━\n"
         f"🕘 پنجره‌ی پست: {cfg.get('window_start')} تا {cfg.get('window_end')} تهران\n"
         f"🔁 فوروارد به گروه‌ها: {fwd} (تاخیر {cfg.get('forward_delay_seconds')} ثانیه، سقف {cfg.get('forward_max_per_day')} در روز)\n"
-        f"🎵 موزیک و عکس: {media} (هر {cfg.get('media_every_n_posts')} پست یک بار)\n"
+        f"📷 عکس: {media} (عکس {cfg.get('photo_days_per_week', 5)} روز در هفته؛ 🎵 موزیک فعلاً متوقف است)\n"
         f"🔑 رمز پنل: {pw}\n"
         "یک مورد را انتخاب کنید:"
     )
@@ -468,7 +712,7 @@ def _settings_text(cfg):
 def _settings_kb(cfg):
     return _kb([
         [("🕘 ساعت‌ها", "s:hours"), ("🔁 فوروارد", "s:forward")],
-        [("🎵 موزیک و عکس", "s:media"), ("🔑 رمز پنل", "s:password")],
+        [("📷 عکس", "m:media"), ("🔑 رمز پنل", "s:password")],
         [("◀️ بازگشت", "m:main")],
     ])
 
@@ -543,6 +787,10 @@ def _show_section(chat_id, message_id, section, cfg, state):
         return panel_edit(chat_id, message_id, _main_menu_text(cfg, state), _main_menu_kb(cfg))
     if section == "queue":
         return panel_edit(chat_id, message_id, _queue_text(), _queue_kb())
+    if section == "today":
+        return panel_edit(chat_id, message_id, _today_text(), _today_kb())
+    if section == "media":
+        return panel_edit(chat_id, message_id, _media_text(cfg), _media_kb(cfg))
     if section == "settings":
         return panel_edit(chat_id, message_id, _settings_text(cfg), _settings_kb(cfg))
     if section == "forward":
@@ -553,6 +801,83 @@ def _show_section(chat_id, message_id, section, cfg, state):
         return panel_edit(chat_id, message_id, _stats_text(cfg, state),
                           _kb([[("◀️ بازگشت", "m:main")]]))
     return panel_edit(chat_id, message_id, _main_menu_text(cfg, state), _main_menu_kb(cfg))
+
+
+def _fa_num(n):
+    """Western digits -> Persian digits (۱۲۳), for panel replies."""
+    return str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+
+
+def _send_now(item_id, cfg, state, chat_id, message_id):
+    """Post one queued item to @DNBLM RIGHT NOW, on the owner's tap.
+
+    ONE TAP = EXACTLY ONE POST (Erfan 2026-12-02): "send:next" sends
+    only the FIRST queued post of the day, and "send:<item_id>" sends
+    only that one post. There is NO button or code path that sends all
+    queued posts at once. After the send, the post is marked posted and
+    leaves the pending list, so the next tap sends the NEW first post.
+    The reply states how many posts remain queued.
+    Explicit owner action: bypasses the start_date and enabled guards
+    by design. Double-post guard: the item id is checked against the
+    queue status and posted_ids, and the menu message is edited to the
+    result, so a second tap finds the item already posted and sends
+    nothing. Forwarding happens in the SAME run, after the usual
+    delay, if forwarding is enabled and the daily cap is not reached.
+    Returns True (nothing about config changes here).
+    """
+    queue = load_json(DATA / "queue.json", {"items": []})
+    item = next((q for q in queue.get("items", []) if q.get("id") == item_id), None)
+    if item is None:
+        panel_edit(chat_id, message_id, "❌ آن پست پیدا نشد.",
+                   _kb([[("◀️ بازگشت", "m:main")]]))
+        return False
+    if item.get("status") != "queued" or item.get("id") in set(state.get("posted_ids", [])):
+        panel_edit(chat_id, message_id,
+                   "⚠️ قبلاً ارسال شده است.\n━━━━━━━━━━━━━━\nاین پست قبلا به کانال رفته و دوباره فرستاده نمی‌شود.",
+                   _kb([[("📅 پست‌های امروز", "m:today"), ("◀️ بازگشت", "m:main")]]))
+        return False
+    today = now_tehran().date().isoformat()
+    if state.get("today") != today:
+        state.update({"today": today, "today_archive": 0, "today_similar": 0,
+                      "today_total": 0, "today_forwards": 0})
+    # Was this the first queued post? (decides the reply wording).
+    queued_before = [q for q in queue.get("items", []) if q.get("status") == "queued"]
+    was_first = bool(queued_before) and queued_before[0].get("id") == item_id
+    source = item.get("source", "archive")
+    res = send_text(CHANNEL_ID, item.get("text", ""))
+    if not res.get("ok"):
+        panel_edit(chat_id, message_id,
+                   f"❌ ارسال ناموفق شد: {res.get('description', '')}\nدوباره امتحان کنید.",
+                   _kb([[("◀️ بازگشت", "m:main")]]))
+        save_json(DATA / "state.json", state)
+        return False
+    mid = res["result"]["message_id"]
+    stats = load_json(DATA / "stats.json", {"posts": [], "totals": {}})
+    record_post(state, stats, source, item, mid)
+    save_json(DATA / "state.json", state)
+    save_json(DATA / "stats.json", stats)
+    # Forward in the SAME run, after the usual delay (see README).
+    forward_to_groups(mid, cfg, state)
+    save_json(DATA / "state.json", state)
+    save_json(DATA / "stats.json", stats)
+    link = f"https://t.me/{CHANNEL_USERNAME}/{mid}"
+    # One-post-only rule: say how many posts remain queued.
+    remaining = [q for q in load_json(DATA / "queue.json", {"items": []}).get("items", [])
+                 if q.get("status") == "queued"]
+    n = len(remaining)
+    if n == 0:
+        left_line = "صف خالی شد — پست دیگری در صف نمانده است."
+    elif n == 1:
+        left_line = ("فقط پست اول ارسال شد، ۱ پست دیگر در صف ماند." if was_first
+                     else "فقط همین یک پست ارسال شد، ۱ پست دیگر در صف ماند.")
+    else:
+        left_line = (f"فقط پست اول ارسال شد، {_fa_num(n)} پست دیگر در صف ماندند." if was_first
+                     else f"فقط همین یک پست ارسال شد، {_fa_num(n)} پست دیگر در صف ماندند.")
+    panel_edit(chat_id, message_id,
+               "✅ ارسال شد\n━━━━━━━━━━━━━━\n"
+               f"{(item.get('text') or '')[:120]}\n\n{left_line}\n\n🔗 {link}",
+               _kb([[("📅 پست‌های امروز", "m:today"), ("◀️ بازگشت", "m:main")]]))
+    return False
 
 
 def _handle_callback(upd, cfg, state):
@@ -575,6 +900,19 @@ def _handle_callback(upd, cfg, state):
         _show_section(chat_id, message_id, "main", cfg, state)
     elif data == "m:queue":
         _show_section(chat_id, message_id, "queue", cfg, state)
+    elif data == "m:today":
+        _show_section(chat_id, message_id, "today", cfg, state)
+    elif data == "m:media":
+        _show_section(chat_id, message_id, "media", cfg, state)
+    elif data == "send:next":
+        items = _queue_items()
+        if items:
+            _send_now(items[0].get("id"), cfg, state, chat_id, message_id)
+        else:
+            panel_edit(chat_id, message_id, "📋 صف خالی است — پستی برای ارسال فوری نیست.",
+                       _kb([[("◀️ بازگشت", "m:main")]]))
+    elif data.startswith("send:"):
+        _send_now(data.split(":", 1)[1], cfg, state, chat_id, message_id)
     elif data == "m:settings":
         _show_section(chat_id, message_id, "settings", cfg, state)
     elif data == "m:stats":
@@ -612,7 +950,7 @@ def _handle_callback(upd, cfg, state):
         cfg["media_enabled"] = not cfg.get("media_enabled", True)
         save_json(DATA / "config.json", cfg)
         changed = True
-        _show_section(chat_id, message_id, "settings", cfg, state)
+        _show_section(chat_id, message_id, "media", cfg, state)
     elif data.startswith("q:skip:") or data.startswith("q:del:"):
         n = int(data.rsplit(":", 1)[1])
         items = _queue_items()
@@ -697,6 +1035,8 @@ def _handle_command(chat_id, sender_id, text, cfg, state):
         panel_reply(chat_id, PANEL_HELP, _kb([[("◀️ منو", "m:main")]]))
     elif cmd == "/queue":
         panel_reply(chat_id, _queue_text(), _queue_kb())
+    elif cmd == "/today":
+        panel_reply(chat_id, _today_text(), _today_kb())
     elif cmd == "/pause":
         cfg["enabled"] = False
         save_json(DATA / "config.json", cfg)

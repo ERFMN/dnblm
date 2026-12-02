@@ -86,7 +86,15 @@
     <div id="status"><p class="muted">در حال بارگذاری…</p></div>
   </section>
 
-  <!-- بخش ۲: صف پست‌های بعدی -->
+  <!-- بخش ۲: پست‌های امروز -->
+  <section class="card" id="sec-today">
+    <h2>📅 پست‌های امروز</h2>
+    <p class="sub">پست‌های برنامه‌ریزی‌شده برای امروز — اگر برای امروز صفی ساخته نشده باشد، پست‌های روز بعد نشان داده می‌شود</p>
+    <table id="today"><tr><td>در حال بارگذاری…</td></tr></table>
+    <p class="note" style="margin-top:12px">🚀 ارسال فوری فقط از پنل تلگرام انجام می‌شود: در @dnblm_bot بخش «📅 پست‌های امروز» یا «📋 صف پست‌ها»، دکمه‌ی «🚀 ارسال همین الان» را بزنید.</p>
+  </section>
+
+  <!-- بخش ۳: صف پست‌های بعدی -->
   <section class="card" id="sec-queue">
     <h2>📋 صف پست‌های بعدی</h2>
     <p class="sub">پست‌هایی که در نوبت انتشارند — ۲ آرشیو + ۲ مشابه در روز</p>
@@ -104,7 +112,14 @@
     </ol>
   </section>
 
-  <!-- بخش ۴: تنظیمات -->
+  <!-- بخش ۴: عکس (موزیک فعلاً متوقف است) -->
+  <section class="card" id="sec-media">
+    <h2>📷 عکس</h2>
+    <p class="sub">برنامه: عکس ۵ روز در هفته (شنبه تا چهارشنبه) — داخل همان ۴ پست روزانه؛ پنجشنبه و جمعه فقط متن</p>
+    <div id="media"><p class="muted">در حال بارگذاری…</p></div>
+  </section>
+
+  <!-- بخش ۵: تنظیمات -->
   <section class="card" id="sec-settings">
     <h2>⚙️ تنظیمات</h2>
     <p class="sub">تنظیمات فعلی ربات — تغییر فقط از پنل تلگرام (دکمه‌ی «⚙️ تنظیمات»)</p>
@@ -124,8 +139,8 @@
 <script>
 async function load(p){const r=await fetch(p);if(!r.ok)throw new Error(p);return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-Promise.all([load('../data/config.json'),load('../data/state.json'),load('../data/queue.json'),load('../data/stats.json')])
-.then(([cfg,st,q,s])=>{
+Promise.all([load('../data/config.json'),load('../data/state.json'),load('../data/queue.json'),load('../data/stats.json'),load('../data/media-library.json').catch(()=>({items:[]}))])
+.then(([cfg,st,q,s,lib])=>{
   const on = !!cfg.enabled;
   document.getElementById('status').innerHTML =
     `<p style="margin:0 0 12px"><span class="pill ${on?'on':'off'}">${on?'▶️ فعال':'⏸️ متوقف'}</span> &nbsp;شروع از ${esc(cfg.start_date)} — پنجره‌ی ${esc(cfg.window_start)} تا ${esc(cfg.window_end)} تهران</p>`+
@@ -142,9 +157,29 @@ Promise.all([load('../data/config.json'),load('../data/state.json'),load('../dat
     `<div class="stat"><b>${cfg.forwarding_enabled?'✅ روشن':'❌ خاموش'}</b><span>فوروارد به گروه‌ها</span></div>`+
     `<div class="stat"><b>${cfg.forwarding_enabled?esc(String(cfg.forward_delay_seconds))+' ثانیه':'—'}</b><span>تاخیر فوروارد</span></div>`+
     `<div class="stat"><b>${cfg.forwarding_enabled?esc(String(cfg.forward_max_per_day))+' در روز':'—'}</b><span>سقف فوروارد روزانه</span></div>`+
-    `<div class="stat"><b>${cfg.media_enabled?'✅ روشن':'❌ خاموش'}</b><span>موزیک و عکس (هر ${esc(String(cfg.media_every_n_posts))} پست)</span></div>`+
+    `<div class="stat"><b>${cfg.media_enabled?'✅ روشن':'❌ خاموش'}</b><span>عکس (۵ روز در هفته)</span></div>`+
     `<div class="stat"><b>${cfg.panel_password_sha256?'✅ تنظیم شده':'❌ تنظیم نشده'}</b><span>رمز پنل</span></div>`+
     `</div>`;
+  const todayStr=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran'}).format(new Date());
+  const isToday=q.date===todayStr;
+  const todayItems=q.items||[];
+  const statusFa={queued:'در صف',posted:'ارسال شده',skipped:'رد شده',deleted:'حذف شده'};
+  document.getElementById('today').innerHTML =
+    (isToday?`<p class="muted" style="margin-top:0">امروز — ${esc(todayStr)}</p>`:`<p class="muted" style="margin-top:0">برای امروز صف تازه‌ای ساخته نشده است — پست‌های روز بعد — ${esc(q.date||'—')}</p>`) +
+    (todayItems.length
+      ? '<tr><th>متن</th><th>نوع</th><th>وضعیت</th></tr>'+todayItems.map((i,n)=>`<tr><td>${n+1}. ${esc(i.text||'')}</td><td><span class="tag ${i.source==='similar'?'similar':(i.source==='manual'?'manual':'')}">${i.source==='archive'?'آرشیو':(i.source==='similar'?'مشابه':'دستی')}</span></td><td>${statusFa[i.status]||esc(i.status||'')}</td></tr>`).join('')
+      : '<tr><td>صف خالی است.</td></tr>');
+  const libItems=(lib.items||[]);
+  const usable=libItems.filter(i=>i.source_url||i.file_id||i.file);
+  const photos=libItems.filter(i=>i.type==='photo');
+  document.getElementById('media').innerHTML =
+    `<div class="grid">`+
+    `<div class="stat"><b>عکس ${esc(String(cfg.photo_days_per_week||5))} روز</b><span>شنبه تا چهارشنبه</span></div>`+
+    `<div class="stat"><b>${usable.filter(i=>i.type==='photo').length} عکس</b><span>قابل استفاده</span></div>`+
+    `<div class="stat"><b>${cfg.media_enabled?'✅ روشن':'❌ خاموش'}</b><span>عکس</span></div>`+
+    `</div>`+
+    `<p class="muted" style="margin:12px 0 0">کتابخانه‌ی رسانه: ${photos.length} عکس کاندید از Unsplash شده‌اند. وقتی عکس قابل استفاده نیست، ربات به‌جای آن متن می‌فرستد.</p>`+
+    `<p class="muted" style="margin:8px 0 0">🎵 موزیک فعلاً متوقف است — پلی‌لیست Spotify «My Destiny» برای بعداً: <a href="https://open.spotify.com/playlist/0lfnjqbUyhDJ4IbFvXaw7e" target="_blank">open.spotify.com/playlist/0lfnjqbUyhDJ4IbFvXaw7e</a></p>`;
   const items=(q.items||[]).filter(i=>i.status==='queued');
   document.getElementById('queue').innerHTML = items.length
     ? '<tr><th>#</th><th>نوع</th><th>متن</th></tr>'+items.map((i,n)=>{

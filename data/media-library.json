@@ -1,0 +1,89 @@
+{
+  "approved_sources": {
+    "music": "Free / royalty-free music libraries only: Pixabay Music (pixabay.com/music, Pixabay License) and Free Music Archive (freemusicarchive.org). Never use copyrighted commercial tracks. Use the library's own download link (e.g. cdn.pixabay.com) as source_url.",
+    "not_allowed": "No copyrighted commercial music, no Pinterest images without a clear free license, no guessed or reconstructed download URLs.",
+    "photos_discovery_only": "Pinterest — discovery and inspiration ONLY. Do NOT download Pinterest images for reposting unless the image page shows a clear free license. Pinterest is not a source of freely licensed photos.",
+    "photos_primary": "Unsplash (unsplash.com) — freely licensed photos under the Unsplash License. Use the photo page's download link. Credit the photographer in the entry."
+  },
+  "items": [
+    {
+      "caption": "بعضی وقتا فقط باید وایسی و نگاه کنی",
+      "discovery_url": "https://www.sampleshots.com/photos/lZNHyARD8tE/",
+      "file": "",
+      "file_id": "",
+      "id": "lib-photo-001",
+      "license": "Unsplash License",
+      "photographer": "Kyle Loftus",
+      "source_url": "",
+      "status": "candidate — verify on the Unsplash photo page and add its download link as source_url before use",
+      "title": "Silhouette of a Whispering Traveler Against Alpine Dawn",
+      "type": "photo"
+    },
+    {
+      "caption": "تاریکی هم یه وقتایی راه رو نشون میده",
+      "discovery_url": "https://www.sampleshots.com/photos/ibbscOXntxc/",
+      "file": "",
+      "file_id": "",
+      "id": "lib-photo-002",
+      "license": "Unsplash License",
+      "photographer": "zakariae MEHAMDI",
+      "source_url": "",
+      "status": "candidate — verify on the Unsplash photo page and add its download link as source_url before use",
+      "title": "Silhouette in the Narrow Corridor",
+      "type": "photo"
+    },
+    {
+      "caption": "دور که وایسی همه‌چی قشنگ‌تر دیده می‌شه",
+      "discovery_url": "https://www.sampleshots.com/photos/a5MlAMXera0/",
+      "file": "",
+      "file_id": "",
+      "id": "lib-photo-003",
+      "license": "Unsplash License",
+      "photographer": "Tom Dick",
+      "source_url": "",
+      "status": "candidate — verify on the Unsplash photo page and add its download link as source_url before use",
+      "title": "Silhouette Over Horizon: a lone figure at dusk",
+      "type": "photo"
+    },
+    {
+      "caption": "مه که بره، راه خودشو نشون میده",
+      "discovery_url": "https://www.sampleshots.com/photos/fMOLKIBYMw4/",
+      "file": "",
+      "file_id": "",
+      "id": "lib-photo-004",
+      "license": "Unsplash License",
+      "photographer": "Anton Kotlovskii",
+      "source_url": "",
+      "status": "candidate — verify on the Unsplash photo page and add its download link as source_url before use",
+      "title": "Silhouette at the Edge of Morning Fog",
+      "type": "photo"
+    },
+    {
+      "caption": "یه در که باز بشه، بقیه‌ش راهه",
+      "discovery_url": "https://www.sampleshots.com/photos/Bw0rbzOcMoQ/",
+      "file": "",
+      "file_id": "",
+      "id": "lib-photo-005",
+      "license": "Unsplash License",
+      "photographer": "Fer Troulik",
+      "source_url": "",
+      "status": "candidate — verify on the Unsplash photo page and add its download link as source_url before use",
+      "title": "Silhouette at the Threshold: A Quiet Entrance",
+      "type": "photo"
+    },
+    {
+      "artist": "AtlasAudio",
+      "caption": "یه وقتایی سکوت، خودش یه آهنگه",
+      "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
+      "file": "",
+      "file_id": "",
+      "id": "lib-music-001",
+      "license": "Pixabay License — free for personal and commercial use, no attribution required",
+      "source_url": "",
+      "status": "paused — music is paused (Erfan 2026-12-02); candidate kept for later, take the download link from the Pixabay track page (cdn.pixabay.com) and add it as source_url before use",
+      "title": "Sorrow Piano",
+      "type": "audio"
+    }
+  ],
+  "note": "Media library for the DNBLM bot (v2.1). A photo post is one of the 4 daily posts: photo 5 days/week (Sat-Wed). Music is PAUSED (Erfan 2026-12-02): no music day in the schedule; the one music candidate is kept for later. An entry is USABLE only when it has a file_id, a real file in the repo, or a verified source_url that the bot can download at post time. Entries with an empty source_url are CANDIDATES, not usable, and the bot falls back to text. Do NOT invent file_ids or download URLs."
+}

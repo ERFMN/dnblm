@@ -1,8 +1,8 @@
 # DNBLM Smart Bot — ربات هوشمند شما مثل من نباشید
 
-> **وضعیت v2: آماده است، ولی متوقف است.** `data/config.json` دارد `enabled: false` و `start_date: 2026-12-29`.
-> پنل نسخه‌ی ۲ فارسی است با دکمه‌های شیشه‌ای (اینلاین‌کیبورد) و بخش‌های جدا از هم.
-> یعنی تا وقتی عرفان نگوید شروع کن، هیچ پستی نمی‌رود. این عمدی است تا با برنامه‌ی ۳۰ روزه‌ی فعلی تلگرام (تا ۲۸ دسامبر ۲۰۲۶، روزی ۳ پست) دوبرابر پست نشود.
+> **وضعیت v2.1: آماده است.** `data/config.json` دارد `enabled: true` و `start_date: 2026-12-29`.
+> پنل نسخه‌ی ۲٫۱ فارسی است با دکمه‌های شیشه‌ای (اینلاین‌کیبورد)، چیدمان مرتب، دکمه‌ی «📅 پست‌های امروز» و دکمه‌ی «🚀 ارسال همین الان».
+> پست زمان‌بندی‌شده‌ی خودکار تا ۲۹ دسامبر ۲۰۲۶ نمی‌رود (این عمدی است تا با برنامه‌ی ۳۰ روزه‌ی فعلی تلگرام تا ۲۸ دسامبر، روزی ۳ پست، دوبرابر پست نشود) — ولی **ارسال دستی با دکمه‌ی «ارسال همین الان» یک دستور صریح مالک است و همان لحظه پست می‌کند**، حتی قبل از ۲۹ دسامبر.
 
 ## چی هست؟
 
@@ -51,12 +51,26 @@
 
 | دکمه (منوی اصلی) | بخش |
 |---|---|
-| 📋 صف پست‌ها | لیست پست‌های در صف، با دکمه‌ی ✏️ ویرایش، ⏭ رد کردن و 🗑 حذف برای هر پست |
+| 📋 صف پست‌ها | لیست پست‌های در صف؛ برای هر پست یک ردیف «🚀 ارسال همین الان» و یک ردیف ✏️ ویرایش / ⏭ رد کردن / 🗑 حذف |
+| 📅 پست‌های امروز | **جدید در v2.1:** پست‌های برنامه‌ریزی‌شده‌ی امروز (شماره، نوع، متن، وضعیت)؛ اگر برای امروز صفی ساخته نشده باشد، پست‌های روز بعد را با همان برچسب نشان می‌دهد — ساعت نشان داده نمی‌شود چون صف فقط تاریخ دارد |
 | ✍️ پست دستی | متن پست را در یک پیام بفرستید؛ به ابتدای صف می‌رود |
+| 🚀 ارسال بعدی همین الان | **جدید در v2.1:** اولین پست صف را همان لحظه می‌فرستد |
 | ▶️ شروع ربات / ⏸️ توقف ربات | توقف / شروع با یک دکمه (برچسب دکمه با وضعیت عوض می‌شود) |
 | 🔁 فوروارد | بخش فوروارد هوشمند: وضعیت، گروه‌ها، تاخیر، سقف روزانه، دکمه‌ی روشن/خاموش |
-| ⚙️ تنظیمات | **بخش جدا:** 🕘 ساعت‌ها، 🔁 فوروارد، 🎵 موزیک و عکس، 🔑 رمز پنل |
+| ⚙️ تنظیمات | **بخش جدا:** 🕘 ساعت‌ها، 🔁 فوروارد، 📷 عکس، 🔑 رمز پنل |
 | 📊 آمار | کل پست‌ها، پست‌های امروز، فوروارد امروز |
+
+**چیدمان مرتب (v2.1):** هر بخش یک سرخط فارسی، یک خط جداکننده، یک لیست شماره‌دار کوتاه، یک ردیف اقدام برای هر پست و فقط یک دکمه‌ی «◀️ بازگشت» دارد. منوی اصلی حداکثر ۲ دکمه در هر ردیف دارد. متن راهنمای تکراری حذف شده است.
+
+## ارسال فوری — «🚀 ارسال همین الان» (جدید در v2.1)
+
+در بخش «📋 صف پست‌ها» و «📅 پست‌های امروز»، هر پست در صف دکمه‌ی «🚀 ارسال همین الان» دارد؛ در منوی اصلی هم دکمه‌ی «🚀 ارسال بعدی همین الان» اولین پست صف را می‌فرستد.
+
+- زدن دکمه، **همان پست را همان لحظه** به `@DNBLM` می‌فرستد (متن + خط خالی + `@DNBLM`)، وضعیتش را در `data/queue.json` به `posted` تغییر می‌دهد، در `data/state.json` ثبت می‌کند (`posted_ids`، شمارنده‌های امروز، `total_posts`) و در `data/stats.json` لینک پست را می‌نویسد.
+- **قانون یک پست (عرفان، ۲۰۲۶-۱۲-۰۲): یک بار زدن = فقط یک پست.** دکمه‌ی «ارسال بعدی همین الان» فقط **پست اول** لیست آن روز را می‌فرستد، نه همه را؛ دکمه‌ی هر پست هم فقط همان یک پست را می‌فرستد. بعد از ارسال، آن پست `posted` می‌شود و از لیست در انتظار بیرون می‌رود، پس زدن دوباره‌ی دکمه، پست اولِ **جدید** را می‌فرستد. **هیچ دکمه یا مسیری برای ارسال همه‌ی پست‌ها با هم وجود ندارد.** جواب بعد از ارسال هم تعداد باقی‌مانده را می‌گوید: «فقط پست اول ارسال شد، ۳ پست دیگر در صف ماندند.»
+- **ارسال دستی، نگه‌دارنده‌ی تاریخ شروع را دور می‌زند — عمدی.** چون دستور صریح مالک است، حتی قبل از `start_date: 2026-12-29` و حتی وقتی ربات متوقف است هم پست می‌کند. پست زمان‌بندی‌شده‌ی خودکار همچنان تا ۲۹ دسامبر نمی‌رود.
+- **محافظ ارسال دوباره:** آیدی پست با وضعیت صف و `posted_ids` چک می‌شود و پیام منو به نتیجه ویرایش می‌شود؛ زدن دوباره‌ی همان دکمه جواب «⚠️ قبلاً ارسال شده است.» می‌دهد و چیزی دوباره پست نمی‌شود.
+- **فوروارد بعد از ارسال دستی:** در **همان اجرا**، بعد از تاخیر معمول ۱۸۰ ثانیه، و طبق همان تنظیم فوروارد (گروه DNBLMGP، سقف ۲ در روز) انجام می‌شود؛ نه در اجرای ساعتی بعدی. اگر فوروارد خاموش باشد یا سقف رسیده باشد، رد می‌شود و پست کانال سر جایش می‌ماند.
 
 **بخش تنظیمات** کاملا از بقیه جداست: ساعت‌ها با فرستادن `10:00-23:00`، فوروارد و مدیا با دکمه‌ی روشن/خاموش، رمز با فرستادن رمز در یک پیام.
 **رمز:** `/setpassword <رمز>` **در یک پیام** — رمز جدا از دستور فرستاده شود، ربات آن را نمی‌فهمد. رمز فقط به‌صورت **هش SHA-256** ذخیره می‌شود، هرگز به‌صورت متن ساده و هرگز در پیام برگشتی نمایش داده نمی‌شود.
@@ -66,6 +80,7 @@
 | دستور | کار |
 |---|---|
 | `/panel` | منوی اصلی |
+| `/today` | پست‌های امروز (یا پست‌های روز بعد اگر برای امروز صفی نیست) |
 | `/queue` | لیست پست‌های در صف |
 | `/pause` / `/resume` | توقف / شروع ربات |
 | `/add <متن>` | اضافه کردن پست دستی به صف (اول پست می‌شود) |
@@ -75,7 +90,7 @@
 | `/setpassword <رمز>` | تنظیم رمز پنل وب (فقط هش ذخیره می‌شود) |
 | `/stats` | آمار پست‌ها |
 
-**داشبورد وب:** `panel/index.html` — **فارسی، راست‌به‌چپ، شیشه‌ای (glassmorphism)** با کارت‌های جدا از هم: 📊 داشبورد، 📋 صف پست‌های بعدی، ✍️ افزودن پست دستی، ⚙️ تنظیمات، 📈 آمار. فقط **مشاهده** است (صف و آمار را از `data/` می‌خواند) و هیچ دکمه‌ی ارسالی ندارد؛ تغییر فقط از تلگرام انجام می‌شود. برای دیدنش، GitHub Pages را روی همین ریپو فعال کن (Settings → Pages → Branch: main, Folder: /). این صفحه یک بک‌اند امن نیست؛ امنیت واقعی با آیدی تلگرام مالک در ربات تامین می‌شود.
+**داشبورد وب:** `panel/index.html` — **فارسی، راست‌به‌چپ، شیشه‌ای (glassmorphism)** با کارت‌های جدا از هم: 📊 داشبورد، 📅 پست‌های امروز، 📋 صف پست‌های بعدی، ✍️ افزودن پست دستی، 📷 عکس، ⚙️ تنظیمات، 📈 آمار. فقط **مشاهده** است (صف و آمار را از `data/` می‌خواند) و هیچ دکمه‌ی ارسالی ندارد؛ ارسال فوری فقط از پنل تلگرام انجام می‌شود، تغییر فقط از تلگرام انجام می‌شود. برای دیدنش، GitHub Pages را روی همین ریپو فعال کن (Settings → Pages → Branch: main, Folder: /). این صفحه یک بک‌اند امن نیست؛ امنیت واقعی با آیدی تلگرام مالک در ربات تامین می‌شود.
 
 ## فوروارد هوشمند (افزایش بازدید)
 
@@ -83,13 +98,34 @@
 سقف: **۲ فوروارد در روز**. اگر ربات عضو گروه نباشد، تلگرام ۴۰۳ می‌دهد، ربات خطا را ثبت می‌کند و پست کانال سر جایش می‌ماند.
 فوروارد را می‌شود از پنل خاموش کرد (`forwarding_enabled: false` در `data/config.json`).
 
-## موزیک و عکس
+## عکس — برنامه‌ی هفتگی (v2.1)
 
-هر **۵مین پست**، اگر مورد رسانه‌ای استفاده‌نشده‌ای در `data/media.json` باشد، به‌جای متن، عکس یا موزیک با همان سبک و تگ `@DNBLM` پست می‌شود.
-در v1 لیست رسانه **خالی** است، چون Bot API نمی‌تواند تاریخچه‌ی کانال را بخواند و هیچ `file_id` واقعی‌ای در دست نیست. برای اضافه کردن، یکی از این دو:
-- یک `file_id` واقعی تلگرام (از پیامی که ربات دیده)، یا
-- یک فایل واقعی در پوشه‌ی `media/` همین ریپو (مثال فرمت در `data/media.json`).
-`file_id` جعل نکنید؛ اگر اشتباه باشد پست رسانه‌ای ناموفق می‌شود و ربات به متن برمی‌گردد.
+**برنامه (عرفان، ۲۰۲۶-۱۲-۰۲): عکس ۵ روز در هفته — داخل همان ۴ پست روزانه، نه اضافه بر آن.** یک پست عکس جای یک پست متنی آن روز را می‌گیرد.
+- **عکس: شنبه تا چهارشنبه**، ۵ روز در هفته
+- **پنجشنبه و جمعه: فقط متن**
+
+در روز عکس، **اولین پست روز** پست عکس است. کپشن هر پست عکس یک جمله‌ی کوتاه فارسی به سبک DNBLM است (از کپشن خود عکس یا از آرشیو/مشابه) + خط خالی + `@DNBLM`. تنظیمات در `data/config.json`: `photo_days_per_week: 5`، `photo_weekdays: [5, 6, 0, 1, 2]`. بخش «📷 عکس» در تنظیمات پنل تلگرام و در داشبورد وب، برنامه و تعداد عکس قابل استفاده را نشان می‌دهد و دکمه‌ی روشن/خاموش دارد.
+
+### 🎵 موزیک — فعلاً متوقف است
+
+**موزیک فعلاً متوقف است (عرفان، ۲۰۲۶-۱۲-۰۲: «بیخیالش شو فعلا»).** پست موزیک هفتگی، برنامه‌ی موزیک و تنظیم‌های موزیک در v2.1 پیاده نشده‌اند. منبع آینده‌ی موزیک، پلی‌لیست Spotify عرفان است: **«My Destiny» — https://open.spotify.com/playlist/0lfnjqbUyhDJ4IbFvXaw7e** (۱۰۰+ آهنگ، بررسی‌شده در ۲۰۲۶-۱۲-۰۲). محدودیت: Spotify فقط عنوان/هنرمند/لینک می‌دهد، فایل صوتی قابل دانلود ندارد، و دانلود آهنگ‌های تجاری از سایت‌های غیررسمی و بازنشرشان به‌عنوان فایل صوتی در کانال عمومی، نقض حق نشر است و در ربات پیاده نشده است — پس وقتی موزیک برگردد، پست موزیک یک **پست متنی** با عنوان و هنرمند و لینک Spotify خواهد بود، نه فایل صوتی. تنها فایل‌های صوتی مجاز: آهنگ‌های رایگان و بدون حق نشر (Pixabay Music / Free Music Archive) یا فایل MP3 که خود عرفان بفرستد. یک موزیک کاندید از Pixabay (Sorrow Piano — AtlasAudio) در `data/media-library.json` با وضعیت `paused` نگه داشته شده است.
+
+### منابع تاییدشده — چی مجاز است، چی نیست
+
+- **عکس — منبع اصلی: Unsplash** (unsplash.com)، عکس‌های آزاد تحت Unsplash License. از لینک دانلود همان صفحه‌ی عکس استفاده می‌شود و عکاس در کتابخانه ثبت می‌شود.
+- **عکس — Pinterest فقط برای کشف و الهام.** عکس‌های Pinterest را بدون لایسنس آزاد و واضح **دانلود و بازنشر نکنید** — Pinterest منبع عکس آزاد نیست.
+- لینک دانلود حدس زده نمی‌شود؛ اگر لینک واقعی در دست نباشد، مورد در کتابخانه «کاندید» می‌ماند و قابل استفاده نیست.
+
+### کتابخانه‌ی رسانه — `data/media-library.json`
+
+هر مورد این‌ها را دارد: `id`، `type` (photo/audio)، `title`، `photographer`/`artist`، `license`، `source_url` (لینک دانلود تاییدشده)، `file`/`file_id` (بعد از آپلود)، `caption` فارسی به سبک DNBLM، `status`. یک مورد فقط وقتی **قابل استفاده** است که `file_id` یا فایل واقعی در ریپو یا `source_url` تاییدشده داشته باشد. موارد `data/media.json` هم هنوز خوانده می‌شوند. مورد موزیک فعلاً `paused` است و در برنامه خوانده نمی‌شود.
+
+**محدودیت صادقانه (وضعیت v2.1):** فعلا **۰ مورد قابل استفاده** هست. کتابخانه ۵ عکس کاندید از Unsplash (عکاسان: Kyle Loftus، zakariae MEHAMDI، Tom Dick، Anton Kotlovskii، Fer Troulik) دارد، ولی لینک دانلود هیچ‌کدام هنوز تایید نشده است (دامنه‌ی Unsplash از این محیط قابل باز کردن نیست)، پس `source_url` آن‌ها خالی است و ربات فعلا به‌جای عکس **متن** می‌فرستد و این برگشت را در آمار ثبت می‌کند (`stats.totals.media_fallbacks`). کاتالوگ قدیمی آرشیو در `data/media-import.json` (۸۵۶ مورد با مسیرهای محلی که هیچ‌وقت آپلود نشده‌اند) قابل استفاده نیست.
+
+**برای فعال کردن ۵ عکس اول:**
+1. در Unsplash صفحه‌ی هر عکس کاندید را باز کنید، «Download» را بزنید و لینک دانلود را در `source_url` آن مورد در `data/media-library.json` بگذارید (یا فایل را در پوشه‌ی `media/` ریپو بگذارید و `file` را بنویسید).
+2. `status` هر مورد را به `usable` تغییر دهید و commit کنید. از آن به بعد، برنامه‌ی هفتگی خودکار اجرا می‌شود.
+3. جایگزین: من (Murph) می‌توانم به‌عنوان جایگزین، تصاویر جدید به سبک کانال تولید کنم و در `media/` بگذارم — ولی آن‌ها عکس واقعی Unsplash نیستند و باید جداگانه برچسب بخورند.
 
 ## آرشیو — کامل وارد شده است
 
@@ -112,8 +148,9 @@
 | `data/queue.json` | صف پست‌های بعدی |
 | `data/state.json` | وضعیت امروز، پست‌های رفته، offset پنل |
 | `data/stats.json` | آمار هر پست: لینک، منبع، تاریخ، وضعیت فوروارد |
-| `.github/workflows/post.yml` | اکشن گیت‌هاب: هر ساعت اجرا، اول دستورهای پنل، بعد پست، بعد commit وضعیت — **توجه:** این فایل فعلا در ریشه‌ی ریپو به اسم `post.yml` است (اپ گیت‌هاب اجازه‌ی ساخت فایل workflow را ندارد)؛ عرفان باید آن را به `.github/workflows/post.yml` منتقل کند تا اکشن اجرا شود |
-| `panel/index.html` | داشبورد شیشه‌ای فقط-مشاهده (فارسی، ۵ بخش جدا) |
+| `data/media-library.json` | کتابخانه‌ی رسانه (v2.1): عکس‌های Unsplash (و ۱ موزیک Pixabay با وضعیت paused)، با منبع، عکاس/هنرمند، لایسنس، لینک دانلود و کپشن |
+| `.github/workflows/post.yml` | اکشن گیت‌هاب: هر ساعت اجرا، اول دستورهای پنل، بعد پست، بعد commit وضعیت — از ۲۰۲۶-۱۲-۰۲ در جای درستش هست (عرفان آن را از ریشه منتقل کرد) |
+| `panel/index.html` | داشبورد شیشه‌ای فقط-مشاهده (فارسی، ۷ کارت جدا: داشبورد، پست‌های امروز، صف، پست دستی، عکس، تنظیمات، آمار) |
 
 ## آمار بازدید و واکنش — محدودیت صادقانه
 
@@ -140,4 +177,4 @@ python3 bot.py post    # اگر نوبت پست باشد، یک پست می‌ف
 
 ## English summary
 
-Telegram bot `@dnblm_bot` for channel `@DNBLM`. 4 posts/day: 2 archive reposts + 2 new similar posts, random hours 09:00–24:00 Tehran, min 120 min gap, format `text\n\n@DNBLM`. **Paused by default** (`enabled: false`, `start_date: 2026-12-29`) so it never double-posts with the 30-day scheduled plan ending 2026-12-28. Token only from GitHub Secret `TELEGRAM_BOT_TOKEN`, never in the repo. **Panel v2 (Persian):** inline-keyboard menu in private Telegram DM — main menu (queue / manual post / pause-resume / forward / settings / stats), a separate Settings section (hours / forward / media / password), per-post edit / skip / delete buttons; all replies in Persian; old text commands still work as fallback; gated to owner Telegram ID 100135841. `panel/index.html` is a read-only Persian RTL glassmorphism dashboard with five separate cards. Auto-forward to DNBLMGP (`-1002115697205`) after 180s, max 2/day; the bot is a member of that group. Media every 5th post when a real `file_id`/file exists in `data/media.json`. Full text archive imported (2,595 posts); media catalogued in `data/media-import.json` (856 items) but not postable yet without the actual media files. Bot API exposes no view/reaction counts, so stats record links only, never invented numbers. The workflow file `post.yml` is at the repo root and must be moved to `.github/workflows/post.yml` by Erfan (the Muse GitHub App gets 403 on workflow files).
+Telegram bot `@dnblm_bot` for channel `@DNBLM`. 4 posts/day: 2 archive reposts + 2 new similar posts, random hours 09:00–24:00 Tehran, min 120 min gap, format `text\n\n@DNBLM`. Scheduled posting is gated by `start_date: 2026-12-29` so it never double-posts with the 30-day scheduled plan ending 2026-12-28; **manual Send Now bypasses that guard by design** (explicit owner action) with a double-post guard; one tap sends exactly one post (the first queued post, or the tapped post) — never all of them — and the reply states how many posts remain queued. Token only from GitHub Secret `TELEGRAM_BOT_TOKEN`, never in the repo. **Panel v2.1 (Persian):** inline-keyboard menu in private Telegram DM — main menu (queue / today's posts / manual post / send-next-now / pause-resume / forward / settings / stats), a separate Settings section (hours / forward / media / password), per-post Send Now + edit / skip / delete buttons; all replies in Persian; old text commands still work as fallback; gated to owner Telegram ID 100135841. `panel/index.html` is a read-only Persian RTL glassmorphism dashboard with seven separate cards (dashboard, today's posts, queue, manual post, media, settings, stats). Auto-forward to DNBLMGP (`-1002115697205`) after 180s, max 2/day; the bot is a member of that group. **Media schedule:** photo 5 days/week (Sat–Wed) as one of the 4 daily posts; sources are Unsplash photos (Unsplash License) — Pinterest is discovery only, never copyrighted material. Music is PAUSED (Erfan 2026-12-02); the future music source is his Spotify playlist "My Destiny" (https://open.spotify.com/playlist/0lfnjqbUyhDJ4IbFvXaw7e), recorded in README only — no Spotify downloading is implemented, and commercial tracks are never reposted as audio files. `data/media-library.json` holds 5 photo candidates (none usable yet, no verified download link) + 1 paused music candidate, so the bot falls back to text and records it. Full text archive imported (2,595 posts); media catalogued in `data/media-import.json` (856 items) but not postable yet without the actual media files. Bot API exposes no view/reaction counts, so stats record links only, never invented numbers. The workflow file is at `.github/workflows/post.yml` (moved there by Erfan on 2026-12-02).
