@@ -15,7 +15,7 @@
       "license": "Unsplash License",
       "photographer": "Kyle Loftus",
       "source_url": "https://images.unsplash.com/photo-1525720093832-94be50e45177?w=1600&q=85&auto=format&fm=jpg",
-      "status": "usable — verified download 2026-12-02, Unsplash License",
+      "status": "archived — replaced by surreal minimal style 2026-12-02",
       "title": "Silhouette of a Whispering Traveler Against Alpine Dawn",
       "type": "photo"
     },
@@ -28,7 +28,7 @@
       "license": "Unsplash License",
       "photographer": "zakariae MEHAMDI",
       "source_url": "https://images.unsplash.com/photo-1642296585658-bded200a1416?w=1600&q=85&auto=format&fm=jpg",
-      "status": "usable — verified download 2026-12-02, Unsplash License",
+      "status": "archived — replaced by surreal minimal style 2026-12-02",
       "title": "Silhouette in the Narrow Corridor",
       "type": "photo"
     },
@@ -41,7 +41,7 @@
       "license": "Unsplash License",
       "photographer": "Tom Dick",
       "source_url": "https://images.unsplash.com/photo-1625150076728-59fe21e43f03?w=1600&q=85&auto=format&fm=jpg",
-      "status": "usable — verified download 2026-12-02, Unsplash License",
+      "status": "archived — replaced by surreal minimal style 2026-12-02",
       "title": "Silhouette Over Horizon: a lone figure at dusk",
       "type": "photo"
     },
@@ -54,7 +54,7 @@
       "license": "Unsplash License",
       "photographer": "Anton Kotlovskii",
       "source_url": "https://images.unsplash.com/photo-1789776666569-e00c2bce480a?w=1600&q=85&auto=format&fm=jpg",
-      "status": "usable — verified download 2026-12-02, Unsplash License",
+      "status": "archived — replaced by surreal minimal style 2026-12-02",
       "title": "Silhouette at the Edge of Morning Fog",
       "type": "photo"
     },
@@ -67,7 +67,7 @@
       "license": "Unsplash License",
       "photographer": "Fer Troulik",
       "source_url": "https://images.unsplash.com/photo-1789407665055-5d26799af33a?w=1600&q=85&auto=format&fm=jpg",
-      "status": "usable — verified download 2026-12-02, Unsplash License",
+      "status": "archived — replaced by surreal minimal style 2026-12-02",
       "title": "Silhouette at the Threshold: A Quiet Entrance",
       "type": "photo"
     },
@@ -82,7 +82,7 @@
       "file": "media/lib-photo-006.jpg",
       "file_id": "",
       "caption": "شب که میشه همه چی یه جور دیگه دیده میشه",
-      "status": "usable — verified download 2026-12-02, Unsplash License"
+      "status": "archived — replaced by surreal minimal style 2026-12-02"
     },
     {
       "id": "lib-photo-007",
@@ -95,7 +95,7 @@
       "file": "media/lib-photo-007.jpg",
       "file_id": "",
       "caption": "بعضی وقتا فقط باید رد بشی",
-      "status": "usable — verified download 2026-12-02, Unsplash License"
+      "status": "archived — replaced by surreal minimal style 2026-12-02"
     },
     {
       "id": "lib-photo-008",
@@ -108,7 +108,7 @@
       "file": "media/lib-photo-008.jpg",
       "file_id": "",
       "caption": "نور که باشه تاریکی هم قشنگه",
-      "status": "usable — verified download 2026-12-02, Unsplash License"
+      "status": "archived — replaced by surreal minimal style 2026-12-02"
     },
     {
       "id": "lib-photo-009",
@@ -121,6 +121,90 @@
       "file": "media/lib-photo-009.jpg",
       "file_id": "",
       "caption": "شهر که شلوغه تو تنهاتری",
+      "status": "archived — replaced by surreal minimal style 2026-12-02"
+    },
+    {
+      "id": "surreal-001",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "High Above the Ruins",
+      "photographer": "Maël BALLAND",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/MgX8KtyHFJE/",
+      "source_url": "https://images.unsplash.com/photo-1705579912565-5a31635460f4?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/surreal-001.jpg",
+      "file_id": "",
+      "caption": "بعضی وقتا باید پرواز کنی",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "surreal-002",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "Echoes of a Dune",
+      "photographer": "Jordi Vich Navarro",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/GxCXNFENhNs/",
+      "source_url": "https://images.unsplash.com/photo-1583579364327-cb2580acfe6b?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/surreal-002.jpg",
+      "file_id": "",
+      "caption": "تنهایی هم یه جور سفره",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "surreal-003",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "Meteor Across the Milky Way",
+      "photographer": "Samuel Quek",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/5s4Xk4vjKs8/",
+      "source_url": "https://images.unsplash.com/photo-1763793931045-53902c5dfd5e?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/surreal-003.jpg",
+      "file_id": "",
+      "caption": "آسمون که بزرگه تو کوچیکتری",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "surreal-004",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "Desert Dunes with a Lone Figure",
+      "photographer": "Ravigopal Kesari",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/tG10hz7lSpY/",
+      "source_url": "https://images.unsplash.com/photo-1645941411285-41e52283be16?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/surreal-004.jpg",
+      "file_id": "",
+      "caption": "شن و آسمون، همین",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "surreal-005",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "Solitude Amidst the Sands",
+      "photographer": "Mikolas Voborsky",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/-vp73mE7FH8/",
+      "source_url": "https://images.unsplash.com/photo-1667063123238-2677ea4d64e9?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/surreal-005.jpg",
+      "file_id": "",
+      "caption": "راه که زیاده تو تنهایی",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "surreal-006",
+      "type": "photo",
+      "style": "surreal minimal",
+      "title": "Desert Path",
+      "photographer": "Il Vagabiondo",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/0YofAnn_UJk/",
+      "source_url": "https://images.unsplash.com/photo-1574545188907-8c79e7c7ee1a?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/surreal-006.jpg",
+      "file_id": "",
+      "caption": "طلوع که میشه همه چی از نو شروع میشه",
       "status": "usable — verified download 2026-12-02, Unsplash License"
     },
     {
