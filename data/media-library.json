@@ -306,6 +306,48 @@
       "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
     },
     {
+      "id": "user-008",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Streetlight in the fog — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-008.png",
+      "file_id": "",
+      "caption": "یه چراغ وسط تاریکی کافیه",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-009",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Figure toward the yellow doorway — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-009.png",
+      "file_id": "",
+      "caption": "نور ته راه همیشه هست",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-010",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Red ghost with sunglasses — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-010.png",
+      "file_id": "",
+      "caption": "حتی روح هم عینک میزنه",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
       "artist": "AtlasAudio",
       "caption": "یه وقتایی سکوت، خودش یه آهنگه",
       "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
