@@ -3,42 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DNBLM Panel — داشبورد</title>
+<title>پنل DNBLM — داشبورد</title>
 <style>
-body{font-family:Tahoma,Arial,sans-serif;max-width:800px;margin:24px auto;padding:0 16px;background:#111;color:#eee}
-h1{font-size:20px} h2{font-size:16px;margin-top:28px}
-.card{background:#1d1d1d;border:1px solid #333;border-radius:10px;padding:14px;margin:10px 0}
-.muted{color:#aaa;font-size:13px} table{width:100%;border-collapse:collapse}
-td,th{border-bottom:1px solid #333;padding:6px 4px;text-align:right;font-size:14px;vertical-align:top}
-a{color:#7db4ff}
+  :root{
+    --ink:#1c2433; --muted:#5b6b82; --line:rgba(255,255,255,.55);
+    --accent:#6d5df6; --accent2:#0ea5b7; --good:#0f9d6c; --bad:#d6455b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:Tahoma,Arial,sans-serif; color:var(--ink);
+    background:linear-gradient(135deg,#e8e6ff 0%,#d8f3f7 45%,#ffe9f2 100%);
+    background-attachment:fixed; min-height:100vh;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:28px 16px 48px}
+  header{
+    display:flex; align-items:center; gap:14px; margin-bottom:20px;
+  }
+  .logo{
+    width:56px; height:56px; border-radius:18px; flex:none;
+    display:flex; align-items:center; justify-content:center;
+    font-size:26px; color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 10px 24px rgba(109,93,246,.35);
+  }
+  h1{font-size:22px; margin:0}
+  header p{margin:4px 0 0; color:var(--muted); font-size:13px}
+  .pill{
+    display:inline-block; padding:4px 12px; border-radius:999px;
+    font-size:12px; font-weight:bold;
+    background:rgba(255,255,255,.6); border:1px solid var(--line);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .pill.off{color:var(--bad)} .pill.on{color:var(--good)}
+  /* کارت شیشه‌ای — هر بخش یک کارت جدا */
+  .card{
+    background:rgba(255,255,255,.55);
+    border:1px solid var(--line); border-radius:20px;
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+    box-shadow:0 8px 32px rgba(60,70,120,.12);
+    padding:20px; margin-bottom:16px;
+  }
+  .card h2{font-size:16px; margin:0 0 4px; display:flex; align-items:center; gap:8px}
+  .card .sub{color:var(--muted); font-size:12.5px; margin:0 0 14px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px}
+  .stat{
+    background:rgba(255,255,255,.65); border:1px solid var(--line);
+    border-radius:14px; padding:12px; text-align:center;
+  }
+  .stat b{display:block; font-size:22px}
+  .stat span{font-size:12px; color:var(--muted)}
+  table{width:100%; border-collapse:collapse; font-size:14px}
+  th{color:var(--muted); font-size:12px; text-align:right; padding:6px 4px; border-bottom:1px solid var(--line)}
+  td{padding:9px 4px; border-bottom:1px solid rgba(255,255,255,.6); vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .tag{display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; background:rgba(109,93,246,.14); color:#4c3fd6}
+  .tag.similar{background:rgba(14,165,183,.14); color:#0b7d8c}
+  .tag.manual{background:rgba(215,120,40,.14); color:#a35c10}
+  .muted{color:var(--muted); font-size:13px}
+  .steps{margin:0; padding-right:18px; font-size:14px; line-height:2}
+  .steps code{background:rgba(109,93,246,.12); padding:2px 8px; border-radius:8px; font-family:inherit}
+  a{color:#4c3fd6}
+  .note{
+    background:rgba(255,255,255,.45); border:1px dashed rgba(109,93,246,.4);
+    border-radius:14px; padding:12px 14px; font-size:13px; color:var(--muted);
+  }
 </style>
 </head>
 <body>
-<h1>پنل DNBLM — داشبورد (فقط مشاهده)</h1>
-<p class="muted">کنترل اصلی بات، چت خصوصی با <b>@dnblm_bot</b> است (دستور /panel). این صفحه فقط صف و آمار را از فایل‌های ریپو نشان می‌دهد و دکمه‌ی ارسال ندارد. برای تغییر، از تلگرام استفاده کن. رمز پنل وب فقط وقتی معنا دارد که با <code>/setpassword</code> در تلگرام تنظیم شده باشد؛ رمز به‌صورت هش ذخیره می‌شود، نه متن ساده.</p>
-<div class="card" id="status">در حال بارگذاری…</div>
-<h2>صف پست‌های بعدی</h2>
-<div class="card"><table id="queue"><tr><td>در حال بارگذاری…</td></tr></table></div>
-<h2>آمار پست‌ها</h2>
-<div class="card"><table id="stats"><tr><td>در حال بارگذاری…</td></tr></table></div>
-<p class="muted">بازدید و واکنش از طریق Bot API در دسترس نیست؛ برای آن‌ها پست را در خود کانال ببین. لینک هر پست در جدول آمار است.</p>
+<div class="wrap">
+  <header>
+    <div class="logo">🎛️</div>
+    <div>
+      <h1>پنل DNBLM</h1>
+      <p>داشبورد فقط-مشاهده — کانال «شما مثل من نباشید» (@DNBLM)</p>
+    </div>
+  </header>
+
+  <!-- بخش ۱: داشبورد -->
+  <section class="card" id="sec-dashboard">
+    <h2>📊 داشبورد</h2>
+    <p class="sub">وضعیت کلی ربات در یک نگاه</p>
+    <div id="status"><p class="muted">در حال بارگذاری…</p></div>
+  </section>
+
+  <!-- بخش ۲: صف پست‌های بعدی -->
+  <section class="card" id="sec-queue">
+    <h2>📋 صف پست‌های بعدی</h2>
+    <p class="sub">پست‌هایی که در نوبت انتشارند — ۲ آرشیو + ۲ مشابه در روز</p>
+    <table id="queue"><tr><td>در حال بارگذاری…</td></tr></table>
+  </section>
+
+  <!-- بخش ۳: افزودن پست دستی -->
+  <section class="card" id="sec-add">
+    <h2>✍️ افزودن پست دستی</h2>
+    <p class="sub">این صفحه دکمه‌ی ارسال ندارد؛ پست دستی فقط از پنل تلگرام اضافه می‌شود</p>
+    <ol class="steps">
+      <li>در تلگرام به <b>@dnblm_bot</b> بروید و <code>/panel</code> را بفرستید.</li>
+      <li>دکمه‌ی <b>«✍️ پست دستی»</b> را بزنید.</li>
+      <li>متن پست را در یک پیام بفرستید — پست به ابتدای صف می‌رود.</li>
+    </ol>
+  </section>
+
+  <!-- بخش ۴: تنظیمات -->
+  <section class="card" id="sec-settings">
+    <h2>⚙️ تنظیمات</h2>
+    <p class="sub">تنظیمات فعلی ربات — تغییر فقط از پنل تلگرام (دکمه‌ی «⚙️ تنظیمات»)</p>
+    <div id="settings"><p class="muted">در حال بارگذاری…</p></div>
+  </section>
+
+  <!-- بخش ۵: آمار -->
+  <section class="card" id="sec-stats">
+    <h2>📈 آمار پست‌ها</h2>
+    <p class="sub">۲۰ پست آخر — بازدید و واکنش از طریق Bot API در دسترس نیست</p>
+    <table id="stats"><tr><td>در حال بارگذاری…</td></tr></table>
+  </section>
+
+  <p class="note">🔒 این داشبورد فقط مشاهده است و هیچ دکمه‌ی ارسالی ندارد. کنترل واقعی — توقف و شروع، ویرایش و حذف پست، تغییر ساعت‌ها، فوروارد و رمز — فقط در چت خصوصی تلگرام با @dnblm_bot و فقط برای مالک کانال انجام می‌شود.</p>
+</div>
+
 <script>
 async function load(p){const r=await fetch(p);if(!r.ok)throw new Error(p);return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 Promise.all([load('../data/config.json'),load('../data/state.json'),load('../data/queue.json'),load('../data/stats.json')])
 .then(([cfg,st,q,s])=>{
- document.getElementById('status').innerHTML =
-  `<b>وضعیت:</b> ${cfg.enabled?'فعال':'متوقف'} | شروع از ${esc(cfg.start_date)} | پنجره ${esc(cfg.window_start)} تا ${esc(cfg.window_end)} تهران<br>`+
-  `<b>امروز:</b> ${st.today_total||0}/${cfg.posts_per_day} (آرشیو ${st.today_archive||0}، مشابه ${st.today_similar||0}) | کل پست‌ها: ${st.total_posts||0} | فوروارد امروز: ${st.today_forwards||0}`;
- const items=(q.items||[]).filter(i=>i.status==='queued');
- document.getElementById('queue').innerHTML = items.length
-  ? '<tr><th>#</th><th>نوع</th><th>متن</th></tr>'+items.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.source)}</td><td>${esc(i.text||'')}</td></tr>`).join('')
-  : '<tr><td>صف خالی است — پست بعدی خودکار انتخاب می‌شود (۲ آرشیو + ۲ مشابه).</td></tr>';
- const posts=(s.posts||[]).slice(-20).reverse();
- document.getElementById('stats').innerHTML = posts.length
-  ? '<tr><th>تاریخ</th><th>نوع</th><th>متن</th><th>لینک</th></tr>'+posts.map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.source)}</td><td>${esc(p.text_preview||'')}</td><td><a href="${esc(p.link)}" target="_blank">پست</a></td></tr>`).join('')
-  : '<tr><td>هنوز پستی ثبت نشده است.</td></tr>';
-}).catch(e=>{document.getElementById('status').textContent='خطا در بارگذاری فایل‌های data/ — این صفحه باید از GitHub Pages همین ریپو باز شود.';});
+  const on = !!cfg.enabled;
+  document.getElementById('status').innerHTML =
+    `<p style="margin:0 0 12px"><span class="pill ${on?'on':'off'}">${on?'▶️ فعال':'⏸️ متوقف'}</span> &nbsp;شروع از ${esc(cfg.start_date)} — پنجره‌ی ${esc(cfg.window_start)} تا ${esc(cfg.window_end)} تهران</p>`+
+    `<div class="grid">`+
+    `<div class="stat"><b>${st.today_total||0}/${cfg.posts_per_day}</b><span>پست امروز</span></div>`+
+    `<div class="stat"><b>${st.today_archive||0}</b><span>آرشیو امروز</span></div>`+
+    `<div class="stat"><b>${st.today_similar||0}</b><span>مشابه امروز</span></div>`+
+    `<div class="stat"><b>${st.total_posts||0}</b><span>کل پست‌ها</span></div>`+
+    `<div class="stat"><b>${st.today_forwards||0}</b><span>فوروارد امروز</span></div>`+
+    `</div>`;
+  document.getElementById('settings').innerHTML =
+    `<div class="grid">`+
+    `<div class="stat"><b>${esc(cfg.window_start)} – ${esc(cfg.window_end)}</b><span>پنجره‌ی پست (تهران)</span></div>`+
+    `<div class="stat"><b>${cfg.forwarding_enabled?'✅ روشن':'❌ خاموش'}</b><span>فوروارد به گروه‌ها</span></div>`+
+    `<div class="stat"><b>${cfg.forwarding_enabled?esc(String(cfg.forward_delay_seconds))+' ثانیه':'—'}</b><span>تاخیر فوروارد</span></div>`+
+    `<div class="stat"><b>${cfg.forwarding_enabled?esc(String(cfg.forward_max_per_day))+' در روز':'—'}</b><span>سقف فوروارد روزانه</span></div>`+
+    `<div class="stat"><b>${cfg.media_enabled?'✅ روشن':'❌ خاموش'}</b><span>موزیک و عکس (هر ${esc(String(cfg.media_every_n_posts))} پست)</span></div>`+
+    `<div class="stat"><b>${cfg.panel_password_sha256?'✅ تنظیم شده':'❌ تنظیم نشده'}</b><span>رمز پنل</span></div>`+
+    `</div>`;
+  const items=(q.items||[]).filter(i=>i.status==='queued');
+  document.getElementById('queue').innerHTML = items.length
+    ? '<tr><th>#</th><th>نوع</th><th>متن</th></tr>'+items.map((i,n)=>{
+        const cls=i.source==='similar'?'similar':(i.source==='manual'?'manual':'');
+        const label=i.source==='archive'?'آرشیو':(i.source==='similar'?'مشابه':'دستی');
+        return `<tr><td>${n+1}</td><td><span class="tag ${cls}">${label}</span></td><td>${esc(i.text||'')}</td></tr>`;}).join('')
+    : '<tr><td>صف خالی است — پست بعدی خودکار انتخاب می‌شود (۲ آرشیو + ۲ مشابه).</td></tr>';
+  const posts=(s.posts||[]).slice(-20).reverse();
+  document.getElementById('stats').innerHTML = posts.length
+    ? '<tr><th>تاریخ</th><th>نوع</th><th>متن</th><th>لینک</th></tr>'+posts.map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.source)}</td><td>${esc(p.text_preview||'')}</td><td><a href="${esc(p.link)}" target="_blank">پست</a></td></tr>`).join('')
+    : '<tr><td>هنوز پستی ثبت نشده است.</td></tr>';
+}).catch(()=>{
+  document.getElementById('status').innerHTML='<p class="muted">خطا در بارگذاری فایل‌های data/ — این صفحه باید از GitHub Pages همین ریپو باز شود.</p>';
+});
 </script>
 </body>
 </html>

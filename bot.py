@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DNBLM smart Telegram bot — v1.
+DNBLM smart Telegram bot — v2.
 
 Posts to the Telegram channel @DNBLM (id -1001363434981) via @dnblm_bot
 (id 9183823986). No external dependencies, Python standard library only.
@@ -24,12 +24,17 @@ Rules (Erfan, 2026-12-02):
   * The bot token comes ONLY from the TELEGRAM_BOT_TOKEN environment
     variable (GitHub Secret in Actions). It is NEVER in code, files or logs.
 
-Panel (primary control): private chat with @dnblm_bot.
+Panel v2 (primary control): private chat with @dnblm_bot.
+  Persian inline-keyboard menu with glass-style labelled buttons:
+  main menu (queue / manual post / pause-resume / forward / settings /
+  stats), a separate Settings section (hours / forward / media /
+  password), and per-post edit / skip / delete buttons in the queue.
+  All replies are in Persian. Old text commands still work as fallback.
   Owner is discovered on first /start in a private chat and stored in
-  data/config.json as owner_telegram_id. Only that Telegram ID can use
-  panel commands. There is NO hardcoded owner ID in v1.
-  Web dashboard panel/index.html is a read-only view; it is NOT the
-  secure control surface. See README.md for the password rule.
+  data/config.json as owner_telegram_id (100135841). Only that Telegram
+  ID can use the panel. Web dashboard panel/index.html is a read-only
+  glassmorphism view; it is NOT the secure control surface. See
+  README.md for the password rule.
 
 Forwarding: after a channel post, the bot forwards it to DNBLMGP
 (-1002115697205) after a delay, capped at 2 forwards/day. The bot is
@@ -366,25 +371,388 @@ def do_post():
     return 0
 
 
-# ---------------------------------------------------------------- panel
+# ---------------------------------------------------------------- panel v2
+# پنل فارسی با دکمه‌های شیشه‌ای (اینلاین‌کیبورد تلگرام).
+# منوی اصلی با /start و /panel باز می‌شود؛ هر بخش دکمه‌های خودش را دارد و
+# پیام منو همان پیام قبلی ویرایش می‌شود، پس چت همیشه یک منوی تمیز دارد.
+# همه‌ی دستورهای متنی قدیمی هنوز به‌عنوان جایگزین کار می‌کنند.
+# مالک فقط آیدی تلگرام ثبت‌شده در data/config.json است (۱۰۰۱۳۵۸۴۱).
+# رمز پنل فقط به‌صورت هش SHA-256 ذخیره می‌شود، هرگز متن ساده‌ی آن نه در
+# فایل می‌رود، نه در پیام برگشتی نمایش داده می‌شود.
 PANEL_HELP = (
-    "DNBLM panel (owner only)\n"
-    "/panel — status and next queue\n"
-    "/queue — list queued posts\n"
-    "/pause — pause posting\n"
-    "/resume — resume posting (after 2026-12-29)\n"
-    "/add <text> — add a manual post to the queue\n"
-    "/edit <n> <new text> — edit queued post n\n"
-    "/skip <n> — skip queued post n\n"
-    "/delete <n> — delete queued post n\n"
-    "/hours <start>-<end> — e.g. /hours 10:00-23:00\n"
-    "/setpassword <new password> — set the web-panel password (stored as hash only)\n"
-    "/stats — posting stats"
+    "🎛️ پنل DNBLM — راهنما\n"
+    "دکمه‌ها را بزنید یا دستور بفرستید:\n"
+    "/panel — منوی اصلی\n"
+    "/queue — صف پست‌ها\n"
+    "/pause — توقف\n"
+    "/resume — شروع (از ۲۰۲۶-۱۲-۲۹)\n"
+    "/add <متن> — پست دستی\n"
+    "/edit <شماره> <متن جدید> — ویرایش\n"
+    "/skip <شماره> — رد کردن\n"
+    "/delete <شماره> — حذف\n"
+    "/hours <شروع>-<پایان> — مثلا /hours 10:00-23:00\n"
+    "/setpassword <رمز> — رمز پنل وب (فقط هش ذخیره می‌شود)\n"
+    "/stats — آمار"
 )
 
 
-def panel_reply(chat_id, text):
-    return api("sendMessage", {"chat_id": chat_id, "text": text, "disable_web_page_preview": True})
+def _kb(rows):
+    """rows: list of [(label, callback_data), ...] — یک ردیف در هر لیست."""
+    return {"inline_keyboard": [[{"text": label, "callback_data": data} for label, data in row] for row in rows]}
+
+
+def _main_menu_text(cfg, state):
+    status = "▶️ فعال" if cfg.get("enabled") else "⏸️ متوقف"
+    return (
+        "🎛️ پنل DNBLM\n"
+        "━━━━━━━━━━━━━━\n"
+        f"وضعیت: {status}  |  شروع از {cfg.get('start_date')}\n"
+        f"امروز: {state.get('today_total', 0)}/{cfg.get('posts_per_day')} پست"
+        f"  (آرشیو {state.get('today_archive', 0)}، مشابه {state.get('today_similar', 0)})\n"
+        f"پنجره‌ی پست: {cfg.get('window_start')} تا {cfg.get('window_end')} تهران\n"
+        "یک بخش را انتخاب کنید:"
+    )
+
+
+def _main_menu_kb(cfg):
+    toggle = "⏸️ توقف ربات" if cfg.get("enabled") else "▶️ شروع ربات"
+    return _kb([
+        [("📋 صف پست‌ها", "m:queue"), ("✍️ پست دستی", "m:add")],
+        [(toggle, "m:toggle"), ("🔁 فوروارد", "m:forward")],
+        [("⚙️ تنظیمات", "m:settings"), ("📊 آمار", "m:stats")],
+    ])
+
+
+def _queue_items():
+    queue = load_json(DATA / "queue.json", {"items": []})
+    return [q for q in queue.get("items", []) if q.get("status") == "queued"]
+
+
+def _queue_text():
+    items = _queue_items()
+    if not items:
+        return ("📋 صف پست‌ها\n━━━━━━━━━━━━━━\n"
+                "صف خالی است — پست بعدی خودکار انتخاب می‌شود\n"
+                "(۲ آرشیو + ۲ مشابه).")
+    lines = ["📋 صف پست‌ها", "━━━━━━━━━━━━━━"]
+    for i, q in enumerate(items[:5], 1):
+        kind = {"archive": "🗄️ آرشیو", "similar": "✨ مشابه", "manual": "✍️ دستی"}.get(q.get("source"), q.get("source"))
+        lines.append(f"{i}. {kind}\n{(q.get('text') or '')[:90]}")
+    return "\n".join(lines)
+
+
+def _queue_kb():
+    rows = []
+    for i in range(min(5, len(_queue_items()))):
+        n = i + 1
+        rows.append([(f"✏️ ویرایش {n}", f"q:edit:{n}"), (f"⏭ رد {n}", f"q:skip:{n}"), (f"🗑 حذف {n}", f"q:del:{n}")])
+    rows.append([("✍️ پست دستی", "m:add"), ("◀️ بازگشت", "m:main")])
+    return _kb(rows)
+
+
+def _settings_text(cfg):
+    pw = "✅ تنظیم شده" if cfg.get("panel_password_sha256") else "❌ تنظیم نشده"
+    fwd = "✅ روشن" if cfg.get("forwarding_enabled") else "❌ خاموش"
+    media = "✅ روشن" if cfg.get("media_enabled") else "❌ خاموش"
+    return (
+        "⚙️ تنظیمات\n"
+        "━━━━━━━━━━━━━━\n"
+        f"🕘 پنجره‌ی پست: {cfg.get('window_start')} تا {cfg.get('window_end')} تهران\n"
+        f"🔁 فوروارد به گروه‌ها: {fwd} (تاخیر {cfg.get('forward_delay_seconds')} ثانیه، سقف {cfg.get('forward_max_per_day')} در روز)\n"
+        f"🎵 موزیک و عکس: {media} (هر {cfg.get('media_every_n_posts')} پست یک بار)\n"
+        f"🔑 رمز پنل: {pw}\n"
+        "یک مورد را انتخاب کنید:"
+    )
+
+
+def _settings_kb(cfg):
+    return _kb([
+        [("🕘 ساعت‌ها", "s:hours"), ("🔁 فوروارد", "s:forward")],
+        [("🎵 موزیک و عکس", "s:media"), ("🔑 رمز پنل", "s:password")],
+        [("◀️ بازگشت", "m:main")],
+    ])
+
+
+def _forward_text(cfg, state):
+    fwd = "✅ روشن" if cfg.get("forwarding_enabled") else "❌ خاموش"
+    targets = ", ".join(t.get("name", "") for t in cfg.get("forward_targets", []) if t.get("enabled"))
+    return (
+        "🔁 فوروارد هوشمند\n"
+        "━━━━━━━━━━━━━━\n"
+        f"وضعیت: {fwd}\n"
+        f"گروه‌ها: {targets or '—'}\n"
+        f"تاخیر بعد از هر پست: {cfg.get('forward_delay_seconds')} ثانیه\n"
+        f"سقف روزانه: {cfg.get('forward_max_per_day')} فوروارد\n"
+        f"فوروارد امروز: {state.get('today_forwards', 0)}\n"
+        "اگر ربات عضو گروه نباشد، فوروارد ناموفق می‌شود ولی پست کانال سر جایش می‌ماند."
+    )
+
+
+def _stats_text(cfg, state):
+    return (
+        "📊 آمار\n"
+        "━━━━━━━━━━━━━━\n"
+        f"کل پست‌ها: {state.get('total_posts', 0)}\n"
+        f"امروز: {state.get('today_total', 0)}/{cfg.get('posts_per_day')}"
+        f"  (آرشیو {state.get('today_archive', 0)}، مشابه {state.get('today_similar', 0)})\n"
+        f"فوروارد امروز: {state.get('today_forwards', 0)}\n"
+        "بازدید و واکنش از طریق Bot API در دسترس نیست؛ برای آن‌ها پست را در خود کانال ببینید."
+    )
+
+
+def panel_reply(chat_id, text, reply_markup=None):
+    payload = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    return api("sendMessage", payload)
+
+
+def panel_edit(chat_id, message_id, text, reply_markup=None):
+    payload = {"chat_id": chat_id, "message_id": message_id, "text": text,
+               "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    res = api("editMessageText", payload)
+    if not res.get("ok"):
+        # اگر پیام قابل ویرایش نبود (مثلا همان متن)، پیام تازه بفرست.
+        return panel_reply(chat_id, text, reply_markup)
+    return res
+
+
+def panel_answer(callback_id, text=None):
+    payload = {"callback_query_id": callback_id}
+    if text:
+        payload["text"] = text
+    return api("answerCallbackQuery", payload)
+
+
+def _set_pending(state, user_id, action):
+    state["panel_pending"] = {"user": user_id, "action": action}
+    save_json(DATA / "state.json", state)
+
+
+def _clear_pending(state):
+    if state.get("panel_pending"):
+        state.pop("panel_pending", None)
+        save_json(DATA / "state.json", state)
+
+
+def _show_section(chat_id, message_id, section, cfg, state):
+    """نمایش یک بخش با ویرایش همان پیام منو."""
+    if section == "main":
+        return panel_edit(chat_id, message_id, _main_menu_text(cfg, state), _main_menu_kb(cfg))
+    if section == "queue":
+        return panel_edit(chat_id, message_id, _queue_text(), _queue_kb())
+    if section == "settings":
+        return panel_edit(chat_id, message_id, _settings_text(cfg), _settings_kb(cfg))
+    if section == "forward":
+        return panel_edit(chat_id, message_id, _forward_text(cfg, state),
+                          _kb([[(("🔁 خاموش کردن" if cfg.get("forwarding_enabled") else "🔁 روشن کردن"), "s:forward")],
+                               [("◀️ بازگشت", "m:main")]]))
+    if section == "stats":
+        return panel_edit(chat_id, message_id, _stats_text(cfg, state),
+                          _kb([[("◀️ بازگشت", "m:main")]]))
+    return panel_edit(chat_id, message_id, _main_menu_text(cfg, state), _main_menu_kb(cfg))
+
+
+def _handle_callback(upd, cfg, state):
+    """یک callback_query را پردازش می‌کند. True برمی‌گرداند اگر config عوض شد."""
+    cb = upd.get("callback_query") or {}
+    data = cb.get("data", "")
+    chat = (cb.get("message") or {}).get("chat", {})
+    chat_id = chat.get("id")
+    message_id = (cb.get("message") or {}).get("message_id")
+    sender_id = (cb.get("from") or {}).get("id")
+    if not chat_id or chat.get("type") != "private":
+        panel_answer(cb.get("id"), "فقط در چت خصوصی با ربات.")
+        return False
+    if cfg.get("owner_telegram_id") is not None and sender_id != cfg.get("owner_telegram_id"):
+        panel_answer(cb.get("id"), "این پنل فقط برای مالک کانال است.")
+        return False
+    panel_answer(cb.get("id"))
+    changed = False
+    if data == "m:main":
+        _show_section(chat_id, message_id, "main", cfg, state)
+    elif data == "m:queue":
+        _show_section(chat_id, message_id, "queue", cfg, state)
+    elif data == "m:settings":
+        _show_section(chat_id, message_id, "settings", cfg, state)
+    elif data == "m:stats":
+        _show_section(chat_id, message_id, "stats", cfg, state)
+    elif data == "m:forward":
+        _show_section(chat_id, message_id, "forward", cfg, state)
+    elif data == "m:toggle":
+        cfg["enabled"] = not cfg.get("enabled", False)
+        save_json(DATA / "config.json", cfg)
+        changed = True
+        _show_section(chat_id, message_id, "main", cfg, state)
+    elif data == "m:add":
+        _set_pending(state, sender_id, "add")
+        panel_edit(chat_id, message_id,
+                   "✍️ پست دستی\n━━━━━━━━━━━━━━\nمتن پست را در یک پیام بفرستید.\n"
+                   "پست به ابتدای صف می‌رود و با تگ @DNBLM منتشر می‌شود.",
+                   _kb([[("❌ لغو", "m:main")]]))
+    elif data == "s:hours":
+        _set_pending(state, sender_id, "hours")
+        panel_edit(chat_id, message_id,
+                   "🕘 ساعت‌ها\n━━━━━━━━━━━━━━\nساعت شروع و پایان را به این شکل بفرستید:\n10:00-23:00",
+                   _kb([[("❌ لغو", "m:settings")]]))
+    elif data == "s:password":
+        _set_pending(state, sender_id, "password")
+        panel_edit(chat_id, message_id,
+                   "🔑 رمز پنل\n━━━━━━━━━━━━━━\nرمز جدید را در یک پیام بفرستید.\n"
+                   "رمز فقط به‌صورت هش ذخیره می‌شود و در هیچ پیامی نمایش داده نمی‌شود.",
+                   _kb([[("❌ لغو", "m:settings")]]))
+    elif data == "s:forward":
+        cfg["forwarding_enabled"] = not cfg.get("forwarding_enabled", True)
+        save_json(DATA / "config.json", cfg)
+        changed = True
+        _show_section(chat_id, message_id, "forward", cfg, state)
+    elif data == "s:media":
+        cfg["media_enabled"] = not cfg.get("media_enabled", True)
+        save_json(DATA / "config.json", cfg)
+        changed = True
+        _show_section(chat_id, message_id, "settings", cfg, state)
+    elif data.startswith("q:skip:") or data.startswith("q:del:"):
+        n = int(data.rsplit(":", 1)[1])
+        items = _queue_items()
+        if 1 <= n <= len(items):
+            target = items[n - 1]
+            queue = load_json(DATA / "queue.json", {"items": []})
+            for q in queue.get("items", []):
+                if q.get("id") == target.get("id"):
+                    q["status"] = "skipped" if data.startswith("q:skip:") else "deleted"
+            save_json(DATA / "queue.json", queue)
+        _show_section(chat_id, message_id, "queue", cfg, state)
+    elif data.startswith("q:edit:"):
+        n = int(data.rsplit(":", 1)[1])
+        _set_pending(state, sender_id, f"edit:{n}")
+        panel_edit(chat_id, message_id,
+                   f"✏️ ویرایش پست {n}\n━━━━━━━━━━━━━━\nمتن جدید را در یک پیام بفرستید.",
+                   _kb([[("❌ لغو", "m:queue")]]))
+    else:
+        _show_section(chat_id, message_id, "main", cfg, state)
+    return changed
+
+
+def _handle_pending_text(chat_id, sender_id, text, cfg, state):
+    """متن ساده‌ای که بعد از یک دکمه (پست دستی / ساعت / رمز / ویرایش) می‌رسد."""
+    pending = state.get("panel_pending") or {}
+    if pending.get("user") != sender_id:
+        return False
+    action = pending.get("action", "")
+    _clear_pending(state)
+    if action == "add":
+        queue = load_json(DATA / "queue.json", {"items": []})
+        queue.setdefault("items", []).append(
+            {"id": f"manual-{int(time.time())}", "source": "manual", "text": text, "status": "queued"})
+        save_json(DATA / "queue.json", queue)
+        panel_reply(chat_id, "✅ پست دستی به صف اضافه شد و اول منتشر می‌شود.",
+                    _kb([[("📋 دیدن صف", "m:queue"), ("◀️ منو", "m:main")]]))
+        return True
+    if action == "hours":
+        if re.match(r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$", text):
+            start, end = text.split("-")
+            cfg["window_start"], cfg["window_end"] = start, end
+            save_json(DATA / "config.json", cfg)
+            panel_reply(chat_id, f"✅ پنجره‌ی پست {start} تا {end} تهران تنظیم شد.",
+                        _kb([[("◀️ منو", "m:main")]]))
+        else:
+            panel_reply(chat_id, "❌ شکل ساعت درست نیست. مثال: 10:00-23:00",
+                        _kb([[("◀️ منو", "m:main")]]))
+        return True
+    if action == "password":
+        cfg["panel_password_sha256"] = hashlib.sha256(text.encode()).hexdigest()
+        save_json(DATA / "config.json", cfg)
+        panel_reply(chat_id, "✅ رمز پنل تنظیم شد. (فقط هش آن ذخیره شد، نه خود رمز.)",
+                    _kb([[("◀️ منو", "m:main")]]))
+        return True
+    if action.startswith("edit:"):
+        n = int(action.split(":", 1)[1])
+        items = _queue_items()
+        if 1 <= n <= len(items):
+            target = items[n - 1]
+            queue = load_json(DATA / "queue.json", {"items": []})
+            for q in queue.get("items", []):
+                if q.get("id") == target.get("id"):
+                    q["text"] = text
+            save_json(DATA / "queue.json", queue)
+            panel_reply(chat_id, f"✅ پست {n} ویرایش شد.", _kb([[("📋 دیدن صف", "m:queue"), ("◀️ منو", "m:main")]]))
+        else:
+            panel_reply(chat_id, "❌ آن پست در صف نیست.", _kb([[("◀️ منو", "m:main")]]))
+        return True
+    return False
+
+
+def _handle_command(chat_id, sender_id, text, cfg, state):
+    """دستورهای متنی قدیمی — همه هنوز کار می‌کنند، ولی جواب‌ها فارسی‌اند."""
+    parts = text.split(None, 1)
+    cmd = parts[0].split("@")[0].lower()
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    queue = load_json(DATA / "queue.json", {"items": []})
+    back = _kb([[("◀️ بازگشت به منو", "m:main")]])
+    if cmd in ("/start", "/panel"):
+        panel_reply(chat_id, _main_menu_text(cfg, state), _main_menu_kb(cfg))
+    elif cmd == "/help":
+        panel_reply(chat_id, PANEL_HELP, _kb([[("◀️ منو", "m:main")]]))
+    elif cmd == "/queue":
+        panel_reply(chat_id, _queue_text(), _queue_kb())
+    elif cmd == "/pause":
+        cfg["enabled"] = False
+        save_json(DATA / "config.json", cfg)
+        panel_reply(chat_id, "⏸️ ربات متوقف شد. تا /resume هیچ پستی نمی‌رود.", back)
+        return True
+    elif cmd == "/resume":
+        cfg["enabled"] = True
+        save_json(DATA / "config.json", cfg)
+        panel_reply(chat_id, f"▶️ ربات شروع شد. پست‌ها از {cfg.get('start_date')} در پنجره‌ی {cfg.get('window_start')} تا {cfg.get('window_end')} می‌روند.", back)
+        return True
+    elif cmd == "/add" and arg:
+        queue.setdefault("items", []).append(
+            {"id": f"manual-{int(time.time())}", "source": "manual", "text": arg, "status": "queued"})
+        save_json(DATA / "queue.json", queue)
+        panel_reply(chat_id, "✅ پست دستی به صف اضافه شد.", back)
+    elif cmd in ("/skip", "/delete") and arg.isdigit():
+        items = _queue_items()
+        n = int(arg)
+        if 1 <= n <= len(items):
+            target = items[n - 1]
+            for q in queue.get("items", []):
+                if q.get("id") == target.get("id"):
+                    q["status"] = "skipped" if cmd == "/skip" else "deleted"
+            save_json(DATA / "queue.json", queue)
+            panel_reply(chat_id, f"✅ پست {n} {'رد شد' if cmd == '/skip' else 'حذف شد'}.", back)
+        else:
+            panel_reply(chat_id, "❌ پستی با آن شماره در صف نیست. /queue را ببینید.", back)
+    elif cmd == "/edit" and arg:
+        m = re.match(r"(\d+)\s+(.+)", arg, re.S)
+        items = _queue_items()
+        if m and 1 <= int(m.group(1)) <= len(items):
+            target = items[int(m.group(1)) - 1]
+            for q in queue.get("items", []):
+                if q.get("id") == target.get("id"):
+                    q["text"] = m.group(2).strip()
+            save_json(DATA / "queue.json", queue)
+            panel_reply(chat_id, f"✅ پست {m.group(1)} ویرایش شد.", back)
+        else:
+            panel_reply(chat_id, "❌ شکل دستور: /edit <شماره> <متن جدید>", back)
+    elif cmd == "/hours" and re.match(r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$", arg):
+        start, end = arg.split("-")
+        cfg["window_start"], cfg["window_end"] = start, end
+        save_json(DATA / "config.json", cfg)
+        panel_reply(chat_id, f"✅ پنجره‌ی پست {start} تا {end} تهران تنظیم شد.", back)
+        return True
+    elif cmd == "/setpassword" and arg:
+        cfg["panel_password_sha256"] = hashlib.sha256(arg.encode()).hexdigest()
+        save_json(DATA / "config.json", cfg)
+        panel_reply(chat_id, "✅ رمز پنل تنظیم شد. (فقط هش آن ذخیره شد، نه خود رمز.)", back)
+        return True
+    elif cmd == "/stats":
+        panel_reply(chat_id, _stats_text(cfg, state), back)
+    else:
+        panel_reply(chat_id, "❓ دستور ناشناخته یا ناقص است.\n" + PANEL_HELP,
+                    _kb([[("◀️ منو", "m:main")]]))
+    return False
 
 
 def do_panel():
@@ -401,106 +769,46 @@ def do_panel():
     changed = False
     for upd in updates.get("result", []):
         state["update_offset"] = upd["update_id"] + 1
+        # ۱) دکمه‌های اینلاین (callback_query)
+        if upd.get("callback_query"):
+            if _handle_callback(upd, cfg, state):
+                changed = True
+            continue
         msg = upd.get("message") or {}
         chat = msg.get("chat", {})
         if chat.get("type") != "private":
-            continue  # panel only in private chat, never in groups/channels
+            continue  # پنل فقط در چت خصوصی، هرگز در گروه یا کانال
         sender = msg.get("from", {})
         sender_id = sender.get("id")
         text = (msg.get("text") or "").strip()
-        if not text.startswith("/"):
+        if not text:
             continue
-        parts = text.split(None, 1)
-        cmd = parts[0].split("@")[0].lower()
-        arg = parts[1].strip() if len(parts) > 1 else ""
-        # Owner discovery: first /start in private chat claims ownership.
+        # مالکیت: اولین /start در چت خصوصی مالک را ثبت می‌کند.
         if cfg.get("owner_telegram_id") is None:
-            if cmd == "/start":
+            if text.split(None, 1)[0].split("@")[0].lower() == "/start":
                 cfg["owner_telegram_id"] = sender_id
                 save_json(DATA / "config.json", cfg)
                 changed = True
-                panel_reply(chat["id"], "You are now the DNBLM panel owner.\n"
-                            "Set a web-panel password with: /setpassword <a strong password>\n" + PANEL_HELP)
+                panel_reply(chat["id"], "🎉 شما مالک پنل DNBLM شدید.\n\n" + _main_menu_text(cfg, state),
+                            _main_menu_kb(cfg))
                 continue
-            panel_reply(chat["id"], "Send /start first to claim this panel.")
+            panel_reply(chat["id"], "اول /start را بفرستید تا پنل برای شما ثبت شود.")
             continue
-        if sender_id != cfg["owner_telegram_id"]:
-            panel_reply(chat["id"], "This panel is private to the channel owner.")
+        if sender_id != cfg.get("owner_telegram_id"):
+            panel_reply(chat["id"], "🔒 این پنل فقط برای مالک کانال است.")
             continue
-        queue = load_json(DATA / "queue.json", {"items": []})
-        if cmd == "/start":
-            panel_reply(chat["id"], "DNBLM panel. You are the owner.\n" + PANEL_HELP)
-        elif cmd == "/help":
-            panel_reply(chat["id"], PANEL_HELP)
-        elif cmd == "/panel":
-            queued = [q for q in queue.get("items", []) if q.get("status") == "queued"]
-            panel_reply(chat["id"], f"Status: {'ACTIVE' if cfg.get('enabled') else 'PAUSED'} | start {cfg.get('start_date')}\n"
-                        f"Today: {state.get('today_total', 0)}/{cfg.get('posts_per_day')} "
-                        f"(archive {state.get('today_archive', 0)}, similar {state.get('today_similar', 0)})\n"
-                        f"Queue: {len(queued)} | total posts: {state.get('total_posts', 0)}\n"
-                        f"Next: " + (queued[0].get("text", "")[:80] if queued else "(auto-picked)"))
-        elif cmd == "/queue":
-            queued = [q for q in queue.get("items", []) if q.get("status") == "queued"]
-            if not queued:
-                panel_reply(chat["id"], "Queue is empty. Next posts are auto-picked (2 archive + 2 similar).")
-            else:
-                lines = [f"{i+1}. [{q.get('source')}] {q.get('text','')[:100]}" for i, q in enumerate(queued)]
-                panel_reply(chat["id"], "\n".join(lines))
-        elif cmd == "/pause":
-            cfg["enabled"] = False
-            save_json(DATA / "config.json", cfg)
+        # ۲) متن ساده بعد از یک دکمه (پست دستی / ساعت / رمز / ویرایش)
+        if not text.startswith("/"):
+            _handle_pending_text(chat["id"], sender_id, text, cfg, state)
+            continue
+        # ۳) دستورهای متنی
+        if _handle_command(chat["id"], sender_id, text, cfg, state):
             changed = True
-            panel_reply(chat["id"], "Paused. No posts will go out until /resume.")
-        elif cmd == "/resume":
-            cfg["enabled"] = True
-            save_json(DATA / "config.json", cfg)
-            changed = True
-            panel_reply(chat["id"], f"Resumed. Posting starts on/after {cfg.get('start_date')} in the 09:00-24:00 window.")
-        elif cmd == "/add" and arg:
-            new_id = f"manual-{int(time.time())}"
-            queue.setdefault("items", []).append({"id": new_id, "source": "manual", "text": arg, "status": "queued"})
-            save_json(DATA / "queue.json", queue)
-            panel_reply(chat["id"], f"Added to the queue as #{len([q for q in queue['items'] if q['status']=='queued'])}.")
-        elif cmd in ("/skip", "/delete") and arg.isdigit():
-            queued = [q for q in queue.get("items", []) if q.get("status") == "queued"]
-            n = int(arg)
-            if 1 <= n <= len(queued):
-                queued[n-1]["status"] = "skipped" if cmd == "/skip" else "deleted"
-                save_json(DATA / "queue.json", queue)
-                panel_reply(chat["id"], f"Post {n} {queued[n-1]['status']}.")
-            else:
-                panel_reply(chat["id"], "No queued post with that number. See /queue.")
-        elif cmd == "/edit" and arg:
-            m = re.match(r"(\d+)\s+(.+)", arg, re.S)
-            queued = [q for q in queue.get("items", []) if q.get("status") == "queued"]
-            if m and 1 <= int(m.group(1)) <= len(queued):
-                queued[int(m.group(1))-1]["text"] = m.group(2).strip()
-                save_json(DATA / "queue.json", queue)
-                panel_reply(chat["id"], f"Post {m.group(1)} updated.")
-            else:
-                panel_reply(chat["id"], "Usage: /edit <n> <new text>")
-        elif cmd == "/hours" and re.match(r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$", arg):
-            start, end = arg.split("-")
-            cfg["window_start"], cfg["window_end"] = start, end
-            save_json(DATA / "config.json", cfg)
-            changed = True
-            panel_reply(chat["id"], f"Posting window set to {start}-{end} Tehran.")
-        elif cmd == "/setpassword" and arg:
-            cfg["panel_password_sha256"] = hashlib.sha256(arg.encode()).hexdigest()
-            save_json(DATA / "config.json", cfg)
-            changed = True
-            panel_reply(chat["id"], "Web-panel password set (stored as a hash only, never as plain text).")
-        elif cmd == "/stats":
-            stats = load_json(DATA / "stats.json", {"posts": []})
-            panel_reply(chat["id"], f"Total posts: {state.get('total_posts', 0)} | today: {state.get('today_total', 0)} | "
-                        f"forwards today: {state.get('today_forwards', 0)}\n"
-                        "Views/reactions are not available via the Bot API; see the channel for those.")
-        else:
-            panel_reply(chat["id"], "Unknown or incomplete command.\n" + PANEL_HELP)
     save_json(DATA / "state.json", state)
     if changed:
         save_json(DATA / "config.json", cfg)
     return 0
+
 
 
 def do_status():

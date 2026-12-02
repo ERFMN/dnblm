@@ -1,6 +1,7 @@
 # DNBLM Smart Bot — ربات هوشمند شما مثل من نباشید
 
-> **وضعیت v1: آماده است، ولی متوقف است.** `data/config.json` دارد `enabled: false` و `start_date: 2026-12-29`.
+> **وضعیت v2: آماده است، ولی متوقف است.** `data/config.json` دارد `enabled: false` و `start_date: 2026-12-29`.
+> پنل نسخه‌ی ۲ فارسی است با دکمه‌های شیشه‌ای (اینلاین‌کیبورد) و بخش‌های جدا از هم.
 > یعنی تا وقتی عرفان نگوید شروع کن، هیچ پستی نمی‌رود. این عمدی است تا با برنامه‌ی ۳۰ روزه‌ی فعلی تلگرام (تا ۲۸ دسامبر ۲۰۲۶، روزی ۳ پست) دوبرابر پست نشود.
 
 ## چی هست؟
@@ -13,7 +14,7 @@
 مشخصات تاییدشده (۲۰۲۶-۱۲-۰۲):
 - ربات: DNBLM، `@dnblm_bot`، آیدی `9183823986`
 - کانال: `@DNBLM`، آیدی `-1001363434981`، ربات ادمین است و `can_post_messages: true`
-- گروه فوروارد: `@DNBLMGP`، آیدی `-1002115697205` — ربات فعلا **عضو گروه نیست** (وضعیت `left`)، پس فوروارد تا وقتی عرفان ربات را به گروه اضافه نکند کار نمی‌کند. به TrustDNBLM فوروارد نمی‌شود.
+- گروه فوروارد: `@DNBLMGP`، آیدی `-1002115697205` — ربات **عضو گروه است** (تایید شده ۲۰۲۶-۱۲-۰۲، خود عرفان اضافه‌اش کرد)، پس فوروارد کار می‌کند. به TrustDNBLM فوروارد نمی‌شود.
 
 ## راه‌اندازی — کارهایی که عرفان باید بکند
 
@@ -42,13 +43,29 @@
 - یا در `data/config.json` بگذار `enabled: true` (و `start_date` را همان `2026-12-29` بگذار).
 - توقف: `/pause` یا `enabled: false`.
 
-## پنل — کنترل فقط برای عرفان
+## پنل نسخه‌ی ۲ — فارسی، دکمه‌های شیشه‌ای، بخش‌های جدا
 
-**کنترل اصلی: چت خصوصی تلگرام با `@dnblm_bot`.** فقط آیدی تلگرام مالک می‌تواند از آن استفاده کند؛ بقیه جواب «This panel is private» می‌گیرند.
+**کنترل اصلی: چت خصوصی تلگرام با `@dnblm_bot`.** فقط آیدی تلگرام مالک (۱۰۰۱۳۵۸۴۱، @erf_official) می‌تواند از آن استفاده کند؛ بقیه جواب «🔒 این پنل فقط برای مالک کانال است.» می‌گیرند. همه‌ی جواب‌ها **فارسی** است.
+
+`/start` یا `/panel` منوی اصلی را با دکمه‌های اینلاین نشان می‌دهد؛ زدن هر دکمه همان پیام منو را به آن بخش ویرایش می‌کند، پس چت همیشه یک منوی تمیز دارد:
+
+| دکمه (منوی اصلی) | بخش |
+|---|---|
+| 📋 صف پست‌ها | لیست پست‌های در صف، با دکمه‌ی ✏️ ویرایش، ⏭ رد کردن و 🗑 حذف برای هر پست |
+| ✍️ پست دستی | متن پست را در یک پیام بفرستید؛ به ابتدای صف می‌رود |
+| ▶️ شروع ربات / ⏸️ توقف ربات | توقف / شروع با یک دکمه (برچسب دکمه با وضعیت عوض می‌شود) |
+| 🔁 فوروارد | بخش فوروارد هوشمند: وضعیت، گروه‌ها، تاخیر، سقف روزانه، دکمه‌ی روشن/خاموش |
+| ⚙️ تنظیمات | **بخش جدا:** 🕘 ساعت‌ها، 🔁 فوروارد، 🎵 موزیک و عکس، 🔑 رمز پنل |
+| 📊 آمار | کل پست‌ها، پست‌های امروز، فوروارد امروز |
+
+**بخش تنظیمات** کاملا از بقیه جداست: ساعت‌ها با فرستادن `10:00-23:00`، فوروارد و مدیا با دکمه‌ی روشن/خاموش، رمز با فرستادن رمز در یک پیام.
+**رمز:** `/setpassword <رمز>` **در یک پیام** — رمز جدا از دستور فرستاده شود، ربات آن را نمی‌فهمد. رمز فقط به‌صورت **هش SHA-256** ذخیره می‌شود، هرگز به‌صورت متن ساده و هرگز در پیام برگشتی نمایش داده نمی‌شود.
+
+**دستورهای متنی قدیمی هنوز کار می‌کنند** (به‌عنوان جایگزین دکمه‌ها):
 
 | دستور | کار |
 |---|---|
-| `/panel` | وضعیت، شمار امروز، صف بعدی |
+| `/panel` | منوی اصلی |
 | `/queue` | لیست پست‌های در صف |
 | `/pause` / `/resume` | توقف / شروع ربات |
 | `/add <متن>` | اضافه کردن پست دستی به صف (اول پست می‌شود) |
@@ -58,7 +75,7 @@
 | `/setpassword <رمز>` | تنظیم رمز پنل وب (فقط هش ذخیره می‌شود) |
 | `/stats` | آمار پست‌ها |
 
-**داشبورد وب:** `panel/index.html` — فقط **مشاهده** است (صف و آمار را از `data/` می‌خواند). برای دیدنش، GitHub Pages را روی همین ریپو فعال کن (Settings → Pages → Branch: main, Folder: /). دکمه‌ی ارسال ندارد؛ تغییر فقط از تلگرام انجام می‌شود. این صفحه یک بک‌اند امن نیست؛ امنیت واقعی با آیدی تلگرام مالک در ربات تامین می‌شود.
+**داشبورد وب:** `panel/index.html` — **فارسی، راست‌به‌چپ، شیشه‌ای (glassmorphism)** با کارت‌های جدا از هم: 📊 داشبورد، 📋 صف پست‌های بعدی، ✍️ افزودن پست دستی، ⚙️ تنظیمات، 📈 آمار. فقط **مشاهده** است (صف و آمار را از `data/` می‌خواند) و هیچ دکمه‌ی ارسالی ندارد؛ تغییر فقط از تلگرام انجام می‌شود. برای دیدنش، GitHub Pages را روی همین ریپو فعال کن (Settings → Pages → Branch: main, Folder: /). این صفحه یک بک‌اند امن نیست؛ امنیت واقعی با آیدی تلگرام مالک در ربات تامین می‌شود.
 
 ## فوروارد هوشمند (افزایش بازدید)
 
@@ -74,15 +91,11 @@
 - یک فایل واقعی در پوشه‌ی `media/` همین ریپو (مثال فرمت در `data/media.json`).
 `file_id` جعل نکنید؛ اگر اشتباه باشد پست رسانه‌ای ناموفق می‌شود و ربات به متن برمی‌گردد.
 
-## آرشیو — مهم: آرشیو کامل اینجا نیست
+## آرشیو — کامل وارد شده است
 
-`data/archive.json` فقط **۶ پست** دارد؛ همان ۶ پستی که تا حالا دیده شده‌اند. آرشیو کامل کانال (حدود ۲٬۱۶۸ پست، ژانویه ۲۰۲۰ تا نوامبر ۲۰۲۶) در این ریپو **نیست** و ادعای کامل بودن آن دروغ است.
-با همین ۶ پست، ربات بعد از ۳ روز آرشیو خالی می‌کند؛ پس برای کار واقعی، آرشیو کامل لازم است.
+`data/archive.json` حالا **۲٬۵۹۵ پست متنی یکتا** دارد، واردشده در ۲۰۲۶-۱۲-۰۲ از فایل Export تلگرام دسکتاپ عرفان (`result.json`، کانال «شما مثل من نباشید»، ۳٬۷۵۶ پیام، ۲۰۱۷-۱۱-۰۴ تا ۲۰۲۶-۱۱-۳۰). تکراری‌ها، فورواردها، نظرسنجی‌ها و لینک‌ها حذف شده‌اند؛ تگ `@DNBLM` / `@YANLM` جدا شده چون ربات خودش موقع پست اضافه می‌کند. با روزی ۲ پست آرشیو، این آرشیو برای حدود ۳ سال و نیم کافی است.
 
-**برای باز کردن آرشیو کامل + رسانه، عرفان باید فایل Export تلگرام را بدهد:**
-1. Telegram Desktop را باز کن → Settings → Advanced → Export Telegram data
-2. فقط کانال DNBLM را انتخاب کن، فرمت **JSON**، و گزینه‌ی Photos / Voice messages / Video messages را هم بزن
-3. فایل `result.json` را بده تا به `data/archive.json` و `data/media.json` تبدیل شود (متن‌ها بدون تگ، با تاریخ اصلی، و `file_id`ها در صورت موجود بودن).
+رسانه‌ها در `data/media-import.json` کاتالوگ شده‌اند (۸۵۶ پست: ۵۹۸ عکس، ۱۷۵ موزیک، ۴۴ ویدیو و بقیه)، ولی **هنوز قابل پست کردن نیستند**، چون فقط فایل JSON فرستاده شده و خود فایل‌های عکس و موزیک همراهش نبوده است؛ Bot API برای رسانه به `file_id` یا فایل واقعی نیاز دارد.
 
 فرمت هر پست آرشیو: `{id, original_date, source: "archive", text}` — متن **بدون** تگ `@DNBLM` (ربات خودش اضافه می‌کند).
 پست‌های مشابه در `data/similar.json` هستند؛ آن‌ها **پست جدید** به سبک DNBLM‌اند، نه repost آرشیو، و هرگز نباید به‌عنوان پست قدیمی عرفان معرفی شوند.
@@ -93,14 +106,14 @@
 |---|---|
 | `bot.py` | کل ربات — فقط کتابخانه‌ی استاندارد پایتون، بدون وابستگی پولی |
 | `data/config.json` | تنظیمات: فعال/متوقف، تاریخ شروع، ساعت‌ها، فوروارد، مالک، هش رمز |
-| `data/archive.json` | بذر آرشیو (۶ پست واقعی) |
+| `data/archive.json` | آرشیو کامل متنی (۲٬۵۹۵ پست واقعی) |
 | `data/similar.json` | پست‌های جدید مشابه (۱۶ خط، به سبک DNBLM) |
 | `data/media.json` | لیست رسانه (در v1 خالی) |
 | `data/queue.json` | صف پست‌های بعدی |
 | `data/state.json` | وضعیت امروز، پست‌های رفته، offset پنل |
 | `data/stats.json` | آمار هر پست: لینک، منبع، تاریخ، وضعیت فوروارد |
-| `.github/workflows/post.yml` | اکشن گیت‌هاب: هر ساعت اجرا، اول دستورهای پنل، بعد پست، بعد commit وضعیت |
-| `panel/index.html` | داشبورد فقط-مشاهده |
+| `.github/workflows/post.yml` | اکشن گیت‌هاب: هر ساعت اجرا، اول دستورهای پنل، بعد پست، بعد commit وضعیت — **توجه:** این فایل فعلا در ریشه‌ی ریپو به اسم `post.yml` است (اپ گیت‌هاب اجازه‌ی ساخت فایل workflow را ندارد)؛ عرفان باید آن را به `.github/workflows/post.yml` منتقل کند تا اکشن اجرا شود |
+| `panel/index.html` | داشبورد شیشه‌ای فقط-مشاهده (فارسی، ۵ بخش جدا) |
 
 ## آمار بازدید و واکنش — محدودیت صادقانه
 
@@ -127,4 +140,4 @@ python3 bot.py post    # اگر نوبت پست باشد، یک پست می‌ف
 
 ## English summary
 
-Telegram bot `@dnblm_bot` for channel `@DNBLM`. 4 posts/day: 2 archive reposts + 2 new similar posts, random hours 09:00–24:00 Tehran, min 120 min gap, format `text\n\n@DNBLM`. **Paused by default** (`enabled: false`, `start_date: 2026-12-29`) so it never double-posts with the 30-day scheduled plan ending 2026-12-28. Token only from GitHub Secret `TELEGRAM_BOT_TOKEN`, never in the repo. Private panel via Telegram DM (`/panel`, `/queue`, `/pause`, `/resume`, `/add`, `/edit`, `/skip`, `/delete`, `/hours`, `/setpassword`, `/stats`), gated to the owner Telegram ID discovered on first `/start`; `panel/index.html` is a read-only dashboard. Auto-forward to DNBLMGP (`-1002115697205`) after 180s, max 2/day, currently blocked because the bot is not in that group yet. Media every 5th post when a real `file_id`/file exists in `data/media.json` (empty in v1). Archive seed is only 6 known posts; full archive needs Erfan's Telegram Desktop JSON export. Bot API exposes no view/reaction counts, so stats record links only, never invented numbers.
+Telegram bot `@dnblm_bot` for channel `@DNBLM`. 4 posts/day: 2 archive reposts + 2 new similar posts, random hours 09:00–24:00 Tehran, min 120 min gap, format `text\n\n@DNBLM`. **Paused by default** (`enabled: false`, `start_date: 2026-12-29`) so it never double-posts with the 30-day scheduled plan ending 2026-12-28. Token only from GitHub Secret `TELEGRAM_BOT_TOKEN`, never in the repo. **Panel v2 (Persian):** inline-keyboard menu in private Telegram DM — main menu (queue / manual post / pause-resume / forward / settings / stats), a separate Settings section (hours / forward / media / password), per-post edit / skip / delete buttons; all replies in Persian; old text commands still work as fallback; gated to owner Telegram ID 100135841. `panel/index.html` is a read-only Persian RTL glassmorphism dashboard with five separate cards. Auto-forward to DNBLMGP (`-1002115697205`) after 180s, max 2/day; the bot is a member of that group. Media every 5th post when a real `file_id`/file exists in `data/media.json`. Full text archive imported (2,595 posts); media catalogued in `data/media-import.json` (856 items) but not postable yet without the actual media files. Bot API exposes no view/reaction counts, so stats record links only, never invented numbers. The workflow file `post.yml` is at the repo root and must be moved to `.github/workflows/post.yml` by Erfan (the Muse GitHub App gets 403 on workflow files).
