@@ -472,6 +472,10 @@ def do_post():
             cap_source = "similar"  # media captions are new content
             if not caption:
                 cap_source, cap_item = pick_next(cfg, state)
+                # Footer follows the caption item's own source (see do_post
+                # below: pick_next labels queued items "manual").
+                if cap_item:
+                    cap_source = cap_item.get("source", cap_source)
                 caption = (cap_item or {}).get("text", "") if cap_item else ""
             send_item = dict(item)
             send_item["caption"] = caption
@@ -499,6 +503,10 @@ def do_post():
         print("[post] no unused archive/similar posts left; add more to data/archive.json or data/similar.json")
         save_json(DATA / "state.json", state)
         return 0
+    # The footer follows the ITEM's own source, not pick_next's label:
+    # pick_next returns queued items as "manual", but a queued archive
+    # post must still end with "@DNBLM", not "@DNBLM | +".
+    source = item.get("source", source)
     res = send_text(CHANNEL_ID, item.get("text", ""), source)
     if not res.get("ok"):
         print(f"[post] send failed: {res.get('description')}")
