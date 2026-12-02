@@ -1,1 +1,155 @@
-{"note":"NEW posts, NOT archive reposts. These lines were written for the bot in the DNBLM style (short Persian aphorisms). They are NOT Erfan's old channel posts and must never be presented as such. Erfan can edit, delete or replace them. Each is used once, then marked posted in data/state.json.","posts":[{"id":"sim-001","source":"similar","text":"بعضی آدما میرن، ولی جاشون همیشه خالی می‌مونه"},{"id":"sim-002","source":"similar","text":"هر چی بیشتر توضیح بدی، کمتر باورت می‌کنن"},{"id":"sim-003","source":"similar","text":"آدما از دور قشنگ‌ترن، از نزدیک واقعی‌تر"},{"id":"sim-004","source":"similar","text":"سکوت بعضی وقتا بلندترین جوابه"},{"id":"sim-005","source":"similar","text":"کسی که خودش رو گم کرده، دنبال مقصر می‌گرده"},{"id":"sim-006","source":"similar","text":"صبر کردن هم یه جور رفتنه، فقط آروم‌تر"},{"id":"sim-007","source":"similar","text":"همه می‌خوان دیده بشن، کمتر کسی می‌خواد ببینه"},{"id":"sim-008","source":"similar","text":"دردی که نگفته بمونه، سنگین‌تر می‌شه"},{"id":"sim-009","source":"similar","text":"آدم‌ها عوض نمی‌شن، فقط نقاب‌شون عوض می‌شه"},{"id":"sim-010","source":"similar","text":"اگه قرار بود همه بفهمن، دیگه حرفی نمی‌موند"},{"id":"sim-011","source":"similar","text":"بعضی رفتنا برگشت ندارن، فقط عادت می‌کنی"},{"id":"sim-012","source":"similar","text":"خودت رو با دیروزت مقایسه کن، نه با بقیه"},{"id":"sim-013","source":"similar","text":"هر چی کمتر بخوای، کمتر اذیت می‌شی"},{"id":"sim-014","source":"similar","text":"حرف نزدن هم یه انتخابه، نه ضعف"},{"id":"sim-015","source":"similar","text":"کسی که قدر نمی‌دونه، لیاقت دوباره نداره"},{"id":"sim-016","source":"similar","text":"زندگی کوتاه‌تر از اونه که برای اثبات خودت تلف بشه"}]}
+{
+ "note": "NEW posts, NOT archive reposts. Written in Erfan's own colloquial voice, grounded in the 801 @DNBLM-tagged archive posts: short blunt aphorisms, direct second-person address (تو، خودت), اگه / وقتی conditionals, verbs stuck together (میکنی، نمیخوام، میشه) with no formal «می‌» spacing, no flowery literary phrasing. They are NOT Erfan's old channel posts and must never be presented as such. They post with the footer \"@DNBLM | +\" so Erfan can tell them apart. Each is used once, then marked posted in data/state.json.",
+ "posts": [
+  {
+   "id": "sim-001",
+   "source": "similar",
+   "text": "بعضی آدما میرن ولی جاشون همیشه خالی میمونه"
+  },
+  {
+   "id": "sim-002",
+   "source": "similar",
+   "text": "هرچی بیشتر توضیح بدی کمتر باورت میکنن"
+  },
+  {
+   "id": "sim-003",
+   "source": "similar",
+   "text": "آدما از دور قشنگترن از نزدیک واقعیتر"
+  },
+  {
+   "id": "sim-004",
+   "source": "similar",
+   "text": "بعضی وقتا سکوت بلندترین جوابه"
+  },
+  {
+   "id": "sim-005",
+   "source": "similar",
+   "text": "کسی که خودشو گم کرده دنبال مقصر میگرده"
+  },
+  {
+   "id": "sim-006",
+   "source": "similar",
+   "text": "صبر کردنم یه جور رفتنه فقط آرومتر"
+  },
+  {
+   "id": "sim-007",
+   "source": "similar",
+   "text": "همه میخوان دیده بشن کمتر کسی میخواد ببینه"
+  },
+  {
+   "id": "sim-008",
+   "source": "similar",
+   "text": "دردی که نگفته بمونه سنگینتر میشه"
+  },
+  {
+   "id": "sim-009",
+   "source": "similar",
+   "text": "آدما عوض نمیشن فقط نقابشون عوض میشه"
+  },
+  {
+   "id": "sim-010",
+   "source": "similar",
+   "text": "اگه همه میفهمیدن دیگه حرفی نمیموند"
+  },
+  {
+   "id": "sim-011",
+   "source": "similar",
+   "text": "بعضی رفتنا برگشت ندارن فقط عادت میکنی"
+  },
+  {
+   "id": "sim-012",
+   "source": "similar",
+   "text": "خودتو با دیروزت مقایسه کن نه با بقیه"
+  },
+  {
+   "id": "sim-013",
+   "source": "similar",
+   "text": "هرچی کمتر بخوای کمتر اذیت میشی"
+  },
+  {
+   "id": "sim-014",
+   "source": "similar",
+   "text": "حرف نزدنم یه انتخابه نه ضعف"
+  },
+  {
+   "id": "sim-015",
+   "source": "similar",
+   "text": "کسی که قدر نمیدونه لیاقت دوباره نداره"
+  },
+  {
+   "id": "sim-016",
+   "source": "similar",
+   "text": "زندگی اونقد طولانی نیست که برای اثبات خودت تلفش کنی"
+  },
+  {
+   "id": "sim-017",
+   "source": "similar",
+   "text": "مگه چقدر وقت داری که داری واسه بقیه خرجش میکنی"
+  },
+  {
+   "id": "sim-018",
+   "source": "similar",
+   "text": "بعضی حرفا رو نباید گفت حتی اگه درست باشن"
+  },
+  {
+   "id": "sim-019",
+   "source": "similar",
+   "text": "اگه نمیتونی فراموش کنی حداقل یاد بگیر باهاش زندگی کنی"
+  },
+  {
+   "id": "sim-020",
+   "source": "similar",
+   "text": "نذار نظر بقیه بشه قانون زندگیت"
+  },
+  {
+   "id": "sim-021",
+   "source": "similar",
+   "text": "یه روز میاد که میفهمی خیلی از جنگا ارزش جنگیدن نداشتن"
+  },
+  {
+   "id": "sim-022",
+   "source": "similar",
+   "text": "سکوت کردن همیشه به معنی قبول کردن نیست"
+  },
+  {
+   "id": "sim-023",
+   "source": "similar",
+   "text": "اگه قراره تنها باشی حداقل با خودت راحت باش"
+  },
+  {
+   "id": "sim-024",
+   "source": "similar",
+   "text": "بعضی آدما میان که بهت یاد بدن چجوری نباید باشی"
+  },
+  {
+   "id": "sim-025",
+   "source": "similar",
+   "text": "تو نمیتونی همه رو راضی نگه داری پس خودتو راضی نگه دار"
+  },
+  {
+   "id": "sim-026",
+   "source": "similar",
+   "text": "عادت کردن به چیزای بد بدتر از خود چیزای بده"
+  },
+  {
+   "id": "sim-027",
+   "source": "similar",
+   "text": "اگه میخوای جلو بری اول ببین چی داره عقب نگهت میداره"
+  },
+  {
+   "id": "sim-028",
+   "source": "similar",
+   "text": "حس خوبو نمیشه خرید ولی میشه ساخت"
+  },
+  {
+   "id": "sim-029",
+   "source": "similar",
+   "text": "بعضی وقتا باید بذاری زمان حرف بزنه"
+  },
+  {
+   "id": "sim-030",
+   "source": "similar",
+   "text": "اگه به خودت دروغ نگی بقیه هم نمیتونن بهت دروغ بگن"
+  }
+ ]
+}
