@@ -50,9 +50,19 @@ globalThis.fetch = async (url, init = {}) => {
       return { ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) };
     } catch { return { ok: false, status: 404, text: async () => "not found", json: async () => ({}) }; }
   }
+  if (u.startsWith("https://images.unsplash.com/")) {
+    // Mocked photo download (sendMedia source_url path).
+    return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(10), text: async () => "", json: async () => ({}) };
+  }
   if (u.includes("api.telegram.org")) {
     const method = u.split("/").pop();
-    const body = init.body ? JSON.parse(init.body) : {};
+    const body = init.body ? (typeof init.body === "string" ? JSON.parse(init.body) : {}) : {};
+    if (init.body && typeof init.body.get === "function") {
+      // Multipart (sendPhoto/sendAudio via file upload): pull the caption out.
+      body._multipart = true;
+      const cap = init.body.get("caption");
+      if (cap !== null && cap !== undefined) body.caption = cap;
+    }
     tgCalls.push({ method, body });
     if (method === "forwardMessage") {
       forwardAttempts++;
@@ -244,7 +254,10 @@ console.log("8. cron posting");
   resetMock();
   const res = await T.doScheduled(env, NOOP_CTX);
   Math.random = origRandom;
-  check("cron posts one message when due", res.posted === true && sentToChannel().length === 1, JSON.stringify(res));
+  // First post of a photo day is a photo now that 6 surreal photos are usable.
+  check("cron posts one message when due (photo post on a photo day)",
+    res.posted === true && res.kind === "photo"
+    && (sentToChannel().length + tgCalls.filter((c) => c.method === "sendPhoto").length) === 1, JSON.stringify(res));
   const st2 = JSON.parse(kv.map.get("state"));
   check("daily total reaches 4/4", st2.today_total === 4);
   check("forward enqueued for the cron post", (JSON.parse(kv.map.get("pending_forwards") || "[]")).length === 1);
@@ -291,13 +304,40 @@ console.log("10. Send Photo Now");
   await postUpdate(env, msgUpd(40, OWNER, "/start"));
   const menu = sentToOwner()[0];
   check("menu has send:photo button", JSON.stringify(menu.body.reply_markup).includes("send:photo"));
-  // No usable photo in the seeded library (5 candidates, no source_url):
-  // replies in Persian, posts nothing — no photo, no text fallback.
+  // Seeded library (surreal minimal): 6 usable surreal photos, 9 archived
+  // moody ones. send:photo must pick a SURREAL one, never an archived one.
   resetMock();
   await postUpdate(env, cbUpd(41, OWNER, "send:photo"));
-  check("no usable photo: no sendPhoto call", !tgCalls.some((c) => c.method === "sendPhoto"));
-  check("no usable photo: no text post either", sentToChannel().length === 0);
-  check("no usable photo: Persian no-photo reply",
+  const photos = tgCalls.filter((c) => c.method === "sendPhoto");
+  check("seeded library: exactly one sendPhoto", photos.length === 1, `got ${photos.length}`);
+  check("seeded library: caption ends with @DNBLM | +",
+    photos.length === 1 && (photos[0].body.caption || "").endsWith("\n\n@DNBLM | +"),
+    photos[0]?.body.caption?.slice(-30));
+  const st0 = JSON.parse(kv.map.get("state"));
+  const picked = (st0.posted_ids || []).find((id) => id.startsWith("surreal-"));
+  check("seeded library: picked photo is a surreal one (never archived)",
+    !!picked, `posted_ids: ${(st0.posted_ids || []).join(",")}`);
+  check("seeded library: forward enqueued", (() => {
+    const pf = JSON.parse(kv.map.get("pending_forwards") || "[]");
+    return pf.length === 1 && pf[0].message_id === 5000;
+  })());
+  check("seeded library: today_media is photo", st0.today_media === "photo");
+  // Second tap: one photo per day guard, no second photo.
+  resetMock();
+  await postUpdate(env, cbUpd(42, OWNER, "send:photo"));
+  check("second send:photo tap posts nothing (one photo per day)",
+    !tgCalls.some((c) => c.method === "sendPhoto")
+    && tgCalls.some((c) => c.body.text && c.body.text.includes("امروز یک عکس فرستاده شده است")));
+  // All-archived library: no usable photo → Persian reply, posts nothing.
+  const kv2 = new MockKV(); seedKV(kv2);
+  const env2 = freshEnv(kv2); resetMock();
+  const lib2 = JSON.parse(kv2.map.get("media-library"));
+  lib2.items = lib2.items.map((it) => ({ ...it, status: "archived — replaced by surreal minimal style 2026-12-02" }));
+  kv2.map.set("media-library", JSON.stringify(lib2));
+  await postUpdate(env2, cbUpd(43, OWNER, "send:photo"));
+  check("all-archived library: no sendPhoto call", !tgCalls.some((c) => c.method === "sendPhoto"));
+  check("all-archived library: no text post either", sentToChannel().length === 0);
+  check("all-archived library: Persian no-photo reply",
     tgCalls.some((c) => c.body.text && c.body.text.includes("عکسی برای ارسال نیست")));
   // Mocked usable photo (file_id, so no download is attempted): posts once.
   const lib = JSON.parse(kv.map.get("media-library"));
@@ -305,26 +345,19 @@ console.log("10. Send Photo Now");
     caption: "بعضی وقتا فقط باید وایسی و نگاه کنی", title: "Test photo", photographer: "Test",
     license: "Unsplash License", source_url: "", file: "", status: "usable" }];
   kv.map.set("media-library", JSON.stringify(lib));
+  // Reset the one-photo-per-day guard so this tap can post.
+  const stReset = JSON.parse(kv.map.get("state"));
+  stReset.today_media = null;
+  kv.map.set("state", JSON.stringify(stReset));
   resetMock();
-  await postUpdate(env, cbUpd(42, OWNER, "send:photo"));
-  const photos = tgCalls.filter((c) => c.method === "sendPhoto");
-  check("usable photo: exactly one sendPhoto", photos.length === 1, `got ${photos.length}`);
-  check("usable photo: caption ends with @DNBLM | +",
-    photos.length === 1 && photos[0].body.caption.endsWith("\n\n@DNBLM | +"),
-    photos[0]?.body.caption.slice(-30));
-  check("usable photo: forward enqueued", (() => {
-    const pf = JSON.parse(kv.map.get("pending_forwards") || "[]");
-    return pf.length === 1 && pf[0].message_id === 5000;
-  })());
+  await postUpdate(env, cbUpd(44, OWNER, "send:photo"));
+  const photos2 = tgCalls.filter((c) => c.method === "sendPhoto");
+  check("usable photo (file_id): exactly one sendPhoto", photos2.length === 1, `got ${photos2.length}`);
+  check("usable photo (file_id): caption ends with @DNBLM | +",
+    photos2.length === 1 && (photos2[0].body.caption || "").endsWith("\n\n@DNBLM | +"),
+    photos2[0]?.body.caption?.slice(-30));
   const st1 = JSON.parse(kv.map.get("state"));
-  check("usable photo: id in posted_ids", st1.posted_ids.includes("lib-photo-test"));
-  check("usable photo: today_media is photo", st1.today_media === "photo");
-  // Second tap: one photo per day guard, no second photo.
-  resetMock();
-  await postUpdate(env, cbUpd(43, OWNER, "send:photo"));
-  check("second send:photo tap posts nothing (one photo per day)",
-    !tgCalls.some((c) => c.method === "sendPhoto")
-    && tgCalls.some((c) => c.body.text && c.body.text.includes("امروز یک عکس فرستاده شده است")));
+  check("usable photo (file_id): id in posted_ids", st1.posted_ids.includes("lib-photo-test"));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -681,6 +681,12 @@ def usable_media_items(kind=None):
             continue
         if m.get("id") in posted:
             continue
+        # Status gate (Erfan 2026-12-02, surreal minimal style): only
+        # entries whose status starts with "usable" can ever be picked.
+        # Archived / paused / candidate entries are never picked, even
+        # if they still carry a source_url or file.
+        if not str(m.get("status") or "").startswith("usable"):
+            continue
         if m.get("file_id"):
             out.append(m)
         elif m.get("file") and (ROOT / m["file"]).is_file():

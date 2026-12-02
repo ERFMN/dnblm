@@ -340,7 +340,12 @@ async function usableMediaItems(env, kind = null) {
   ];
   const state = await loadState(env);
   const posted = new Set(state.posted_ids || []);
-  return entries.filter((m) => (!kind || m.type === kind) && !posted.has(m.id) && (m.file_id || m.source_url));
+  // Status gate (Erfan 2026-12-02, surreal minimal style): only entries
+  // whose status starts with "usable" can ever be picked. Archived /
+  // paused / candidate entries are never picked, even if they still
+  // carry a source_url or file.
+  return entries.filter((m) => (!kind || m.type === kind) && !posted.has(m.id)
+    && String(m.status || "").startsWith("usable") && (m.file_id || m.source_url));
 }
 async function mediaCounts(env) {
   return [(await usableMediaItems(env, "photo")).length, (await usableMediaItems(env, "audio")).length];
