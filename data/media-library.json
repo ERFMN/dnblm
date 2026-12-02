@@ -72,6 +72,58 @@
       "type": "photo"
     },
     {
+      "id": "lib-photo-006",
+      "type": "photo",
+      "title": "Glowing Patches on a Wet Street",
+      "photographer": "Mahdi",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/r1bzc0to21E/",
+      "source_url": "https://images.unsplash.com/photo-1778310006457-432d312e39a2?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/lib-photo-006.jpg",
+      "file_id": "",
+      "caption": "شب که میشه همه چی یه جور دیگه دیده میشه",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "lib-photo-007",
+      "type": "photo",
+      "title": "Shadowed Stroll",
+      "photographer": "Marco D'Abramo",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/s26Xr0-MWU0/",
+      "source_url": "https://images.unsplash.com/photo-1792349192027-3e7d53d861d9?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/lib-photo-007.jpg",
+      "file_id": "",
+      "caption": "بعضی وقتا فقط باید رد بشی",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "lib-photo-008",
+      "type": "photo",
+      "title": "Neon Echoes",
+      "photographer": "Tandem X Visuals",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/VdOw90tM2pQ/",
+      "source_url": "https://images.unsplash.com/photo-1587236984328-969ac47af16a?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/lib-photo-008.jpg",
+      "file_id": "",
+      "caption": "نور که باشه تاریکی هم قشنگه",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
+      "id": "lib-photo-009",
+      "type": "photo",
+      "title": "Neon Mirage",
+      "photographer": "Lovi Stinio",
+      "license": "Unsplash License",
+      "discovery_url": "https://www.sampleshots.com/photos/O0pcpmaR4eA/",
+      "source_url": "https://images.unsplash.com/photo-1715619044226-b693312ffb9b?w=1600&q=85&auto=format&fm=jpg",
+      "file": "media/lib-photo-009.jpg",
+      "file_id": "",
+      "caption": "شهر که شلوغه تو تنهاتری",
+      "status": "usable — verified download 2026-12-02, Unsplash License"
+    },
+    {
       "artist": "AtlasAudio",
       "caption": "یه وقتایی سکوت، خودش یه آهنگه",
       "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
