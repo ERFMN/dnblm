@@ -348,6 +348,48 @@
       "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
     },
     {
+      "id": "user-011",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Hooded faceless figure — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-011.png",
+      "file_id": "",
+      "caption": "بعضی آدما صورت ندارن",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-012",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Tall building under blue sky — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-012.png",
+      "file_id": "",
+      "caption": "ساختمون که بلنده آسمون بزرگتره",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
+      "id": "user-013",
+      "type": "photo",
+      "style": "surreal minimal dark",
+      "title": "Red tangled thread — user-provided",
+      "photographer": "Erfan (user-provided)",
+      "license": "user-provided",
+      "discovery_url": "",
+      "source_url": "",
+      "file": "media/user-013.png",
+      "file_id": "",
+      "caption": "گره که بخوره باز کردنش سخته",
+      "status": "usable — user-provided 2026-12-02, Erfan's taste reference"
+    },
+    {
       "artist": "AtlasAudio",
       "caption": "یه وقتایی سکوت، خودش یه آهنگه",
       "discovery_url": "https://senses.dhurta.org/hearing/track/pmus-509805/",
