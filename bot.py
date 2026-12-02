@@ -545,7 +545,8 @@ PANEL_HELP = (
     "/hours <شروع>-<پایان> — مثلا /hours 10:00-23:00\n"
     "/setpassword <رمز> — رمز پنل وب (فقط هش ذخیره می‌شود)\n"
     "/stats — آمار\n"
-    "ارسال فوری: در بخش «صف» یا «پست‌های امروز»، دکمه‌ی «🚀 ارسال همین الان» پست را همان لحظه می‌فرستد."
+    "ارسال فوری: در بخش «صف» یا «پست‌های امروز»، دکمه‌ی «🚀 ارسال همین الان» پست را همان لحظه می‌فرستد.\n"
+    "ارسال عکس فوری: دکمه‌ی «📷 ارسال عکس همین الان» در منوی اصلی، یک عکس را همان لحظه می‌فرستد (اگر عکس قابل استفاده‌ای باشد؛ وگرنه هیچ‌چیز نمی‌فرستد)."
 )
 
 
@@ -574,6 +575,7 @@ def _main_menu_kb(cfg):
         [("✍️ پست دستی", "m:add"), ("🚀 ارسال بعدی همین الان", "send:next")],
         [(toggle, "m:toggle"), ("🔁 فوروارد", "m:forward")],
         [("⚙️ تنظیمات", "m:settings"), ("📊 آمار", "m:stats")],
+        [("📷 ارسال عکس همین الان", "send:photo")],
     ])
 
 
@@ -948,6 +950,79 @@ def _send_now(item_id, cfg, state, chat_id, message_id):
     return False
 
 
+def _send_photo_now(cfg, state, chat_id, message_id):
+    """Post ONE photo to @DNBLM RIGHT NOW, on the owner's tap.
+
+    Explicit owner action (Erfan 2026-12-02): bypasses the start_date
+    and enabled guards by design, like text Send Now. ONE TAP = EXACTLY
+    ONE PHOTO. Double-post guard: at most one photo per day — if a photo
+    already went today (scheduled or manual, state["today_media"] ==
+    "photo"), the tap sends nothing. A picked photo's id is recorded in
+    posted_ids, so the same photo is never picked again.
+    If NO usable photo exists (current state: 5 Unsplash candidates with
+    no verified download link), the button replies in Persian that no
+    usable photo is available and posts NOTHING — no text post pretending
+    to be a photo, no invented URL. Caption footer follows the caption's
+    own source (new content: "@DNBLM | +"). Forwarding happens in the
+    SAME run, after the usual delay, like text Send Now.
+    """
+    today = now_tehran().date().isoformat()
+    if state.get("today") != today:
+        state.update({"today": today, "today_archive": 0, "today_similar": 0,
+                      "today_total": 0, "today_forwards": 0, "today_media": None})
+    save_json(DATA / "state.json", state)
+    if state.get("today_media") == "photo":
+        panel_edit(chat_id, message_id,
+                   "⚠️ امروز یک عکس فرستاده شده است.\n━━━━━━━━━━━━━━\n"
+                   "هر روز فقط یک عکس با «ارسال عکس همین الان» می‌رود.\nفردا دوباره می‌توانید بفرستید.",
+                   _kb([[("◀️ بازگشت", "m:main")]]))
+        return False
+    usable = usable_media_items("photo")
+    if not usable:
+        panel_edit(chat_id, message_id,
+                   "📷 عکسی برای ارسال نیست\n━━━━━━━━━━━━━━\n"
+                   "هنوز هیچ عکس قابل استفاده‌ای نداریم — ۵ عکس کاندید Unsplash هست "
+                   "ولی لینک دانلود تاییدشده ندارن.\n"
+                   "برای اینکه عکس بفرستم، باید لینک دانلود تاییدشده یا خود فایل عکس "
+                   "به کتابخانه اضافه بشه.\n"
+                   "متن به‌جای عکس فرستاده نمی‌شود.",
+                   _kb([[("◀️ بازگشت", "m:main")]]))
+        return False
+    item = random.choice(usable)
+    caption = (item.get("caption") or "").strip()
+    cap_source = "similar"  # media captions are new content
+    if not caption:
+        cap_source, cap_item = pick_next(cfg, state)
+        if cap_item:
+            cap_source = cap_item.get("source", cap_source)
+        caption = (cap_item or {}).get("text", "") if cap_item else ""
+    send_item = dict(item)
+    send_item["caption"] = caption
+    res = send_media(send_item, cap_source)
+    if not res.get("ok"):
+        panel_edit(chat_id, message_id,
+                   f"❌ ارسال عکس ناموفق شد: {res.get('description', '')}\nدوباره امتحان کنید.",
+                   _kb([[("◀️ بازگشت", "m:main")]]))
+        return False
+    mid = res["result"]["message_id"]
+    stats = load_json(DATA / "stats.json", {"posts": [], "totals": {}})
+    record_post(state, stats, "similar",
+                {"id": item["id"], "caption": caption}, mid)
+    state["today_media"] = "photo"
+    save_json(DATA / "state.json", state)
+    save_json(DATA / "stats.json", stats)
+    record_forward_results(stats, forward_to_groups(mid, cfg, state))
+    save_json(DATA / "state.json", state)
+    save_json(DATA / "stats.json", stats)
+    link = f"https://t.me/{CHANNEL_USERNAME}/{mid}"
+    remaining = len(usable_media_items("photo"))
+    panel_edit(chat_id, message_id,
+               "✅ عکس ارسال شد\n━━━━━━━━━━━━━━\n"
+               f"{(caption or '')[:120]}\n\n{remaining} عکس قابل استفاده مانده است.\n\n🔗 {link}",
+               _kb([[("📅 پست‌های امروز", "m:today"), ("◀️ بازگشت", "m:main")]]))
+    return False
+
+
 def _handle_callback(upd, cfg, state):
     """یک callback_query را پردازش می‌کند. True برمی‌گرداند اگر config عوض شد."""
     cb = upd.get("callback_query") or {}
@@ -979,6 +1054,8 @@ def _handle_callback(upd, cfg, state):
         else:
             panel_edit(chat_id, message_id, "📋 صف خالی است — پستی برای ارسال فوری نیست.",
                        _kb([[("◀️ بازگشت", "m:main")]]))
+    elif data == "send:photo":
+        _send_photo_now(cfg, state, chat_id, message_id)
     elif data.startswith("send:"):
         _send_now(data.split(":", 1)[1], cfg, state, chat_id, message_id)
     elif data == "m:settings":

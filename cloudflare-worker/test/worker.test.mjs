@@ -1,0 +1,331 @@
+// Local tests for the Cloudflare Worker port of the DNBLM bot.
+// Zero live network calls: Telegram + GitHub raw are mocked, KV is in-memory.
+// Run: node test/worker.test.mjs
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DATA = path.resolve(ROOT, "..", "data");
+
+const worker = await import("../worker.js");
+const handler = worker.default;
+const T = worker.__internals;
+
+let passed = 0, failed = 0;
+function check(name, cond, extra = "") {
+  if (cond) { passed++; console.log(`  ok  ${name}`); }
+  else { failed++; console.log(`  FAIL ${name} ${extra}`); }
+}
+
+// ---- mocks ---------------------------------------------------------------
+class MockKV {
+  constructor() { this.map = new Map(); }
+  async get(k) { const v = this.map.get(k); return v === undefined ? null : v; }
+  async put(k, v) { this.map.set(k, typeof v === "string" ? v : JSON.stringify(v)); }
+  async delete(k) { this.map.delete(k); }
+  async list() { return { keys: [...this.map.keys()].map((name) => ({ name })) }; }
+}
+function seedKV(kv) {
+  for (const key of ["config", "state", "queue", "stats", "archive", "similar", "media", "media-library"]) {
+    kv.map.set(key, readFileSync(path.join(DATA, `${key}.json`), "utf-8"));
+  }
+}
+function freshEnv(kv) { return { DNBLM_KV: kv, TELEGRAM_BOT_TOKEN: "TEST_TOKEN" }; }
+const NOOP_CTX = { waitUntil: () => {} };
+
+let msgId = 5000;
+let tgCalls = [];
+let forwardBehavior = "ok"; // "ok" | "fail-once" | "fail-always"
+let forwardAttempts = 0;
+function resetMock() { tgCalls = []; forwardBehavior = "ok"; forwardAttempts = 0; msgId = 5000; }
+
+globalThis.fetch = async (url, init = {}) => {
+  const u = String(url);
+  if (u.startsWith("https://raw.githubusercontent.com/")) {
+    const key = u.split("/").pop().replace(".json", "");
+    try {
+      const body = readFileSync(path.join(DATA, `${key}.json`), "utf-8");
+      return { ok: true, status: 200, text: async () => body, json: async () => JSON.parse(body) };
+    } catch { return { ok: false, status: 404, text: async () => "not found", json: async () => ({}) }; }
+  }
+  if (u.includes("api.telegram.org")) {
+    const method = u.split("/").pop();
+    const body = init.body ? JSON.parse(init.body) : {};
+    tgCalls.push({ method, body });
+    if (method === "forwardMessage") {
+      forwardAttempts++;
+      if (forwardBehavior === "fail-always") return { ok: true, json: async () => ({ ok: false, error_code: 400, description: "Bad Request: MESSAGE_ID_INVALID" }) };
+      if (forwardBehavior === "fail-once" && forwardAttempts === 1) return { ok: true, json: async () => ({ ok: false, error_code: 400, description: "Bad Request: MESSAGE_ID_INVALID" }) };
+      return { ok: true, json: async () => ({ ok: true, result: { message_id: 9000 } }) };
+    }
+    if (method === "sendMessage" || method === "sendPhoto" || method === "sendAudio") {
+      return { ok: true, json: async () => ({ ok: true, result: { message_id: msgId++ } }) };
+    }
+    return { ok: true, json: async () => ({ ok: true, result: true }) };
+  }
+  throw new Error(`unexpected fetch in test: ${u}`);
+};
+
+const OWNER = 100135841;
+const upd = (id, extra) => ({ update_id: id, ...extra });
+const msgUpd = (id, userId, text, msgIdN = 10) => upd(id, { message: { message_id: msgIdN, chat: { id: userId, type: "private" }, from: { id: userId }, text } });
+const cbUpd = (id, userId, data, msgIdN = 17) => upd(id, { callback_query: { id: `cb${id}`, data, from: { id: userId }, message: { message_id: msgIdN, chat: { id: userId, type: "private" } } } });
+async function postUpdate(env, update, ctx = NOOP_CTX) {
+  const req = new Request("https://dnblm-bot.officialerf.workers.dev/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(update) });
+  return handler.fetch(req, env, ctx);
+}
+async function getPath(env, p) {
+  const req = new Request(`https://dnblm-bot.officialerf.workers.dev${p}`);
+  const res = await handler.fetch(req, env, NOOP_CTX);
+  return { status: res.status, text: await res.text() };
+}
+const sentToChannel = () => tgCalls.filter((c) => c.method === "sendMessage" && c.body.chat_id === -1001363434981);
+const sentToOwner = () => tgCalls.filter((c) => c.method === "sendMessage" && c.body.chat_id === OWNER);
+
+// ---- 1. /seed + /status ---------------------------------------------------
+console.log("1. seed + status");
+{
+  const kv = new MockKV();
+  const env = freshEnv(kv);
+  const st0 = JSON.parse((await getPath(env, "/status")).text);
+  check("status before seed: kv_seeded=false", st0.kv_seeded === false);
+  check("status before seed: token_set=true (test token)", st0.token_set === true);
+  const seed = JSON.parse((await getPath(env, "/seed")).text);
+  check("seed seeds all 8 keys", seed.seeded.length === 8, JSON.stringify(seed));
+  const arch = JSON.parse(kv.map.get("archive"));
+  check("archive seeded: 801 posts", arch.posts.length === 801, `got ${arch.posts.length}`);
+  check("archive seeded: every post originally tagged (spot-check)",
+    arch.posts.slice(0, 5).every((p) => typeof p.text === "string" && p.text.length > 0));
+  const st1 = JSON.parse((await getPath(env, "/status")).text);
+  check("status after seed: kv_seeded=true", st1.kv_seeded === true);
+  check("status after seed: queue 2026-12-29, 4 queued", st1.queue_date === "2026-12-29" && st1.queue_queued === 4);
+  const seed2 = JSON.parse((await getPath(env, "/seed")).text);
+  check("second /seed is a no-op", seed2.seeded.length === 0 && seed2.skipped.length === 8);
+}
+
+// ---- 2. menu + owner gating ----------------------------------------------
+console.log("2. menu + owner gating");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  await postUpdate(env, msgUpd(1, OWNER, "/start"));
+  const menu = sentToOwner()[0];
+  check("owner /start gets menu", !!menu && menu.body.text.includes("🎛️ پنل DNBLM"));
+  check("menu has m:today button", JSON.stringify(menu.body.reply_markup).includes("m:today"));
+  check("menu has send:next button", JSON.stringify(menu.body.reply_markup).includes("send:next"));
+  check("menu has send:photo button", JSON.stringify(menu.body.reply_markup).includes("send:photo"));
+  check("menu is 4 rows x 2 buttons + 1 photo row",
+    menu.body.reply_markup.inline_keyboard.length === 5
+    && menu.body.reply_markup.inline_keyboard.slice(0, 4).every((r) => r.length === 2)
+    && menu.body.reply_markup.inline_keyboard[4].length === 1);
+  resetMock();
+  await postUpdate(env, msgUpd(2, 999999, "/start"));
+  check("non-owner gets lock message", sentToOwner().length === 0
+    && tgCalls.some((c) => c.body.text && c.body.text.includes("فقط برای مالک کانال")));
+  resetMock();
+  await postUpdate(env, cbUpd(3, 999999, "m:today"));
+  check("non-owner callback rejected", tgCalls.some((c) => c.method === "answerCallbackQuery")
+    && !tgCalls.some((c) => c.method === "editMessageText"));
+}
+
+// ---- 3. today view ---------------------------------------------------------
+console.log("3. today view");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  await postUpdate(env, cbUpd(10, OWNER, "m:today"));
+  const edit = tgCalls.find((c) => c.method === "editMessageText");
+  check("today view shows next queue date (2026-12-29)", edit.body.text.includes("2026-12-29"));
+  check("today view labels archive + similar", edit.body.text.includes("🗄️ آرشیو") && edit.body.text.includes("✨ مشابه +"));
+  check("today view has per-post send-now buttons", JSON.stringify(edit.body.reply_markup).includes("send:arch-2024-06-01-3578"));
+}
+
+// ---- 4. Send Now: one post, footer per source, double-post guard ----------
+console.log("4. Send Now");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  await postUpdate(env, cbUpd(20, OWNER, "send:next"));
+  check("send:next posts exactly one channel message", sentToChannel().length === 1, `got ${sentToChannel().length}`);
+  check("first send is the first queued post (arch-2024-06-01-3578)",
+    sentToChannel()[0].body.text.startsWith("F U T U R E"));
+  check("archive footer is @DNBLM only", sentToChannel()[0].body.text.endsWith("\n\n@DNBLM"));
+  const q1 = JSON.parse(kv.map.get("queue"));
+  check("first queue item marked posted", q1.items[0].status === "posted");
+  const st1 = JSON.parse(kv.map.get("state"));
+  check("posted_ids includes first item", st1.posted_ids.includes("arch-2024-06-01-3578"));
+  check("forward enqueued with due_at ~+60s", (() => {
+    const pf = JSON.parse(kv.map.get("pending_forwards") || "[]");
+    return pf.length === 1 && pf[0].message_id === 5000 && pf[0].due_at > Date.now() && pf[0].due_at <= Date.now() + 65000;
+  })());
+  resetMock();
+  await postUpdate(env, cbUpd(21, OWNER, "send:next"));
+  check("second send:next posts the NEW first post (arch-2025-10-16-4415)",
+    sentToChannel().length === 1 && sentToChannel()[0].body.text.includes("هر تصمیمی که میگیری"));
+  resetMock();
+  await postUpdate(env, cbUpd(22, OWNER, "send:sim-016"));
+  check("similar post footer is @DNBLM | +", sentToChannel().length === 1
+    && sentToChannel()[0].body.text.endsWith("\n\n@DNBLM | +"), sentToChannel()[0]?.body.text.slice(-30));
+  resetMock();
+  await postUpdate(env, cbUpd(23, OWNER, "send:sim-016"));
+  check("re-tapping a posted item sends nothing (double-post guard)",
+    sentToChannel().length === 0 && tgCalls.some((c) => c.body.text && c.body.text.includes("قبلاً ارسال شده")));
+  const q2 = JSON.parse(kv.map.get("queue"));
+  check("queue now: 3 posted, 1 queued (sim-004)", q2.items.filter((i) => i.status === "posted").length === 3
+    && q2.items.filter((i) => i.status === "queued").length === 1);
+}
+
+// ---- 5. footers + password -------------------------------------------------
+console.log("5. footers + password");
+{
+  check("formatPost archive", T.formatPost("سلام", "archive") === "سلام\n\n@DNBLM");
+  check("formatPost similar", T.formatPost("سلام", "similar") === "سلام\n\n@DNBLM | +");
+  check("formatPost manual", T.formatPost("سلام", "manual") === "سلام\n\n@DNBLM | +");
+  check("formatPost strips existing footer (no doubling)",
+    T.formatPost("سلام\n\n@DNBLM", "similar") === "سلام\n\n@DNBLM | +");
+  check("formatPost strips existing + footer",
+    T.formatPost("سلام\n\n@DNBLM | +", "archive") === "سلام\n\n@DNBLM");
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  await postUpdate(env, msgUpd(30, OWNER, "/setpassword hunter2-test"));
+  const cfg = JSON.parse(kv.map.get("config"));
+  check("password stored as sha256 only",
+    cfg.panel_password_sha256 === createHash("sha256").update("hunter2-test").digest("hex"));
+  check("password plaintext nowhere in KV",
+    ![...kv.map.values()].some((v) => v.includes("hunter2-test")));
+  check("password hash unchanged from seed? (it changed: set works)",
+    cfg.panel_password_sha256 !== "3d79eb0ed04ccd8d56d3b6b8553c0f833fd978fe91d80ba071592e5e24cb7d9a");
+}
+
+// ---- 6. random queue --------------------------------------------------------
+console.log("6. random queue");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv);
+  const arch = JSON.parse(kv.map.get("archive")).posts;
+  const idx = new Map(arch.map((p, i) => [p.id, i]));
+  const q1 = await T.generateQueue(env, "2027-01-01");
+  const q2 = await T.generateQueue(env, "2027-01-02");
+  check("queue is 2 archive + 2 similar", q1.items.filter((i) => i.source === "archive").length === 2
+    && q1.items.filter((i) => i.source === "similar").length === 2);
+  const a1 = q1.items.filter((i) => i.source === "archive").map((i) => idx.get(i.id)).sort((a, b) => a - b);
+  check("archive picks not adjacent", a1[1] - a1[0] > 1, JSON.stringify(a1));
+  check("two queue generations differ (random)", JSON.stringify(q1.items.map((i) => i.id)) !== JSON.stringify(q2.items.map((i) => i.id)));
+  check("queue excludes already-posted ids", !q1.items.some((i) => ["arch-2017-11-11-2", "arch-2017-11-11-3"].includes(i.id)));
+}
+
+// ---- 7. cron: before start_date = no post ----------------------------------
+console.log("7. cron gating");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  const before = await T.doScheduled(env, NOOP_CTX);
+  check("cron before start_date posts nothing", before.posted === false && sentToChannel().length === 0, before.reason || "");
+  check("cron before start_date: queue still 2026-12-29 (no regen needed)",
+    JSON.parse(kv.map.get("queue")).date === "2026-12-29");
+}
+
+// ---- 8. cron: after start, one post + forward enqueue ----------------------
+console.log("8. cron posting");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv);
+  const cfg = JSON.parse(kv.map.get("config"));
+  const today = new Date().toISOString().slice(0, 10);
+  cfg.start_date = today; cfg.enabled = true; cfg.window_start = "00:00"; cfg.window_end = "24:00"; cfg.min_gap_minutes = 0;
+  kv.map.set("config", JSON.stringify(cfg));
+  const st = JSON.parse(kv.map.get("state"));
+  st.today = today; st.today_total = 3; st.today_archive = 2; st.today_similar = 1; st.last_post_at = null; st.today_forwards = 0;
+  kv.map.set("state", JSON.stringify(st));
+  const origRandom = Math.random;
+  Math.random = () => 0; // force the chance check to pass
+  resetMock();
+  const res = await T.doScheduled(env, NOOP_CTX);
+  Math.random = origRandom;
+  check("cron posts one message when due", res.posted === true && sentToChannel().length === 1, JSON.stringify(res));
+  const st2 = JSON.parse(kv.map.get("state"));
+  check("daily total reaches 4/4", st2.today_total === 4);
+  check("forward enqueued for the cron post", (JSON.parse(kv.map.get("pending_forwards") || "[]")).length === 1);
+  resetMock();
+  const res2 = await T.doScheduled(env, NOOP_CTX);
+  check("cron at quota posts nothing more", res2.posted === false && sentToChannel().length === 0);
+}
+
+// ---- 9. forward processing: retry + stale pickup ---------------------------
+console.log("9. forwards");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv);
+  const st = JSON.parse(kv.map.get("state"));
+  st.today = new Date().toISOString().slice(0, 10); st.today_forwards = 0;
+  kv.map.set("state", JSON.stringify(st));
+  // stale entry, fail-once behaviour -> 2 forward calls, entry cleared
+  kv.map.set("pending_forwards", JSON.stringify([{ message_id: 4597, due_at: Date.now() - 10 * 60 * 1000, attempts: 0, status: "pending" }]));
+  resetMock(); forwardBehavior = "fail-once";
+  const origRandom = Math.random; Math.random = () => 1; // cron chance check fails -> no new post
+  await T.doScheduled(env, NOOP_CTX);
+  Math.random = origRandom;
+  const fwdCalls = tgCalls.filter((c) => c.method === "forwardMessage");
+  check("stale forward retried once after MESSAGE_ID_INVALID (2 calls)", fwdCalls.length === 2, `got ${fwdCalls.length}`);
+  check("forward targets DNBLMGP with correct ids",
+    fwdCalls[0].body.chat_id === -1002115697205 && fwdCalls[0].body.from_chat_id === -1001363434981 && fwdCalls[0].body.message_id === 4597);
+  check("forwarded entry cleared after success", (JSON.parse(kv.map.get("pending_forwards") || "[]")).length === 0);
+  check("today_forwards incremented", JSON.parse(kv.map.get("state")).today_forwards === 1);
+  // fail-always on a fresh (non-stale) entry: waitUntil path would handle it;
+  // cron staleOnly must NOT touch it yet
+  kv.map.set("pending_forwards", JSON.stringify([{ message_id: 4598, due_at: Date.now() + 60000, attempts: 0, status: "pending" }]));
+  resetMock(); forwardBehavior = "fail-always";
+  await T.doScheduled(env, NOOP_CTX);
+  check("cron does not touch a fresh (not stale) forward",
+    tgCalls.filter((c) => c.method === "forwardMessage").length === 0
+    && JSON.parse(kv.map.get("pending_forwards")).length === 1);
+}
+
+// ---- 10. Send Photo Now ----------------------------------------------------
+console.log("10. Send Photo Now");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  await postUpdate(env, msgUpd(40, OWNER, "/start"));
+  const menu = sentToOwner()[0];
+  check("menu has send:photo button", JSON.stringify(menu.body.reply_markup).includes("send:photo"));
+  // No usable photo in the seeded library (5 candidates, no source_url):
+  // replies in Persian, posts nothing — no photo, no text fallback.
+  resetMock();
+  await postUpdate(env, cbUpd(41, OWNER, "send:photo"));
+  check("no usable photo: no sendPhoto call", !tgCalls.some((c) => c.method === "sendPhoto"));
+  check("no usable photo: no text post either", sentToChannel().length === 0);
+  check("no usable photo: Persian no-photo reply",
+    tgCalls.some((c) => c.body.text && c.body.text.includes("عکسی برای ارسال نیست")));
+  // Mocked usable photo (file_id, so no download is attempted): posts once.
+  const lib = JSON.parse(kv.map.get("media-library"));
+  lib.items = [{ id: "lib-photo-test", type: "photo", file_id: "TEST_FILE_ID",
+    caption: "بعضی وقتا فقط باید وایسی و نگاه کنی", title: "Test photo", photographer: "Test",
+    license: "Unsplash License", source_url: "", file: "", status: "usable" }];
+  kv.map.set("media-library", JSON.stringify(lib));
+  resetMock();
+  await postUpdate(env, cbUpd(42, OWNER, "send:photo"));
+  const photos = tgCalls.filter((c) => c.method === "sendPhoto");
+  check("usable photo: exactly one sendPhoto", photos.length === 1, `got ${photos.length}`);
+  check("usable photo: caption ends with @DNBLM | +",
+    photos.length === 1 && photos[0].body.caption.endsWith("\n\n@DNBLM | +"),
+    photos[0]?.body.caption.slice(-30));
+  check("usable photo: forward enqueued", (() => {
+    const pf = JSON.parse(kv.map.get("pending_forwards") || "[]");
+    return pf.length === 1 && pf[0].message_id === 5000;
+  })());
+  const st1 = JSON.parse(kv.map.get("state"));
+  check("usable photo: id in posted_ids", st1.posted_ids.includes("lib-photo-test"));
+  check("usable photo: today_media is photo", st1.today_media === "photo");
+  // Second tap: one photo per day guard, no second photo.
+  resetMock();
+  await postUpdate(env, cbUpd(43, OWNER, "send:photo"));
+  check("second send:photo tap posts nothing (one photo per day)",
+    !tgCalls.some((c) => c.method === "sendPhoto")
+    && tgCalls.some((c) => c.body.text && c.body.text.includes("امروز یک عکس فرستاده شده است")));
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
