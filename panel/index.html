@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNBLM Panel — داشبورد</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;max-width:800px;margin:24px auto;padding:0 16px;background:#111;color:#eee}
+h1{font-size:20px} h2{font-size:16px;margin-top:28px}
+.card{background:#1d1d1d;border:1px solid #333;border-radius:10px;padding:14px;margin:10px 0}
+.muted{color:#aaa;font-size:13px} table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid #333;padding:6px 4px;text-align:right;font-size:14px;vertical-align:top}
+a{color:#7db4ff}
+</style>
+</head>
+<body>
+<h1>پنل DNBLM — داشبورد (فقط مشاهده)</h1>
+<p class="muted">کنترل اصلی بات، چت خصوصی با <b>@dnblm_bot</b> است (دستور /panel). این صفحه فقط صف و آمار را از فایل‌های ریپو نشان می‌دهد و دکمه‌ی ارسال ندارد. برای تغییر، از تلگرام استفاده کن. رمز پنل وب فقط وقتی معنا دارد که با <code>/setpassword</code> در تلگرام تنظیم شده باشد؛ رمز به‌صورت هش ذخیره می‌شود، نه متن ساده.</p>
+<div class="card" id="status">در حال بارگذاری…</div>
+<h2>صف پست‌های بعدی</h2>
+<div class="card"><table id="queue"><tr><td>در حال بارگذاری…</td></tr></table></div>
+<h2>آمار پست‌ها</h2>
+<div class="card"><table id="stats"><tr><td>در حال بارگذاری…</td></tr></table></div>
+<p class="muted">بازدید و واکنش از طریق Bot API در دسترس نیست؛ برای آن‌ها پست را در خود کانال ببین. لینک هر پست در جدول آمار است.</p>
+<script>
+async function load(p){const r=await fetch(p);if(!r.ok)throw new Error(p);return r.json();}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+Promise.all([load('../data/config.json'),load('../data/state.json'),load('../data/queue.json'),load('../data/stats.json')])
+.then(([cfg,st,q,s])=>{
+ document.getElementById('status').innerHTML =
+  `<b>وضعیت:</b> ${cfg.enabled?'فعال':'متوقف'} | شروع از ${esc(cfg.start_date)} | پنجره ${esc(cfg.window_start)} تا ${esc(cfg.window_end)} تهران<br>`+
+  `<b>امروز:</b> ${st.today_total||0}/${cfg.posts_per_day} (آرشیو ${st.today_archive||0}، مشابه ${st.today_similar||0}) | کل پست‌ها: ${st.total_posts||0} | فوروارد امروز: ${st.today_forwards||0}`;
+ const items=(q.items||[]).filter(i=>i.status==='queued');
+ document.getElementById('queue').innerHTML = items.length
+  ? '<tr><th>#</th><th>نوع</th><th>متن</th></tr>'+items.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.source)}</td><td>${esc(i.text||'')}</td></tr>`).join('')
+  : '<tr><td>صف خالی است — پست بعدی خودکار انتخاب می‌شود (۲ آرشیو + ۲ مشابه).</td></tr>';
+ const posts=(s.posts||[]).slice(-20).reverse();
+ document.getElementById('stats').innerHTML = posts.length
+  ? '<tr><th>تاریخ</th><th>نوع</th><th>متن</th><th>لینک</th></tr>'+posts.map(p=>`<tr><td>${esc(p.date)}</td><td>${esc(p.source)}</td><td>${esc(p.text_preview||'')}</td><td><a href="${esc(p.link)}" target="_blank">پست</a></td></tr>`).join('')
+  : '<tr><td>هنوز پستی ثبت نشده است.</td></tr>';
+}).catch(e=>{document.getElementById('status').textContent='خطا در بارگذاری فایل‌های data/ — این صفحه باید از GitHub Pages همین ریپو باز شود.';});
+</script>
+</body>
+</html>
