@@ -21,7 +21,7 @@
 //  * No test posts to the live channel without Erfan's approval.
 //  * Owner: Telegram ID 100135841 only. Password stored as SHA-256 only.
 
-const VERSION = "2.2.0-cf1";
+const VERSION = "2.3.1-cf1";
 const CHANNEL_ID = -1001363434981;
 const CHANNEL_USERNAME = "DNBLM";
 const BOT_ID = 9183823986;
@@ -725,25 +725,20 @@ async function sendPhotoNow(env, ctx, cfg, state, chatId, messageId) {
   // Post ONE photo to @DNBLM RIGHT NOW, on the owner's tap (Erfan
   // 2026-12-02). Explicit owner action: bypasses start_date and enabled
   // guards by design, like text Send Now. ONE TAP = EXACTLY ONE PHOTO.
-  // Double-post guard: at most one photo per day (state.today_media ===
-  // "photo" means one already went today, scheduled or manual), and a
-  // picked photo's id is recorded in posted_ids so it is never picked
-  // again. If NO usable photo exists, reply in Persian that none is
-  // available and post NOTHING — no text post pretending to be a photo,
-  // no invented URL. Forward: enqueue + waitUntil delayed attempt (cron
-  // is the backup), like text Send Now.
+  // NO daily limit on manual taps (Erfan 2026-12-06: the old one-photo-
+  // per-day guard blocked his own manual sends). A picked photo's id is
+  // recorded in posted_ids so it is never picked again, so each tap posts
+  // a NEW photo. The AUTO photo stays max 1/day: today_media="photo"
+  // still tells doPost the day's photo slot is used. If NO usable photo
+  // exists, reply in Persian that none is available and post NOTHING —
+  // no text post pretending to be a photo, no invented URL. Forward:
+  // enqueue + waitUntil delayed attempt (cron is the backup), like text
+  // Send Now.
   const today = nowTehran().date;
   if (state.today !== today) {
     state.today = today; state.today_archive = 0; state.today_similar = 0;
     state.today_total = 0; state.today_forwards = 0; state.today_media = null;
     await saveState(env, state);
-  }
-  if (state.today_media === "photo") {
-    await panelEdit(env, chatId, messageId,
-      "⚠️ امروز یک عکس فرستاده شده است.\n━━━━━━━━━━━━━━\n"
-      + "هر روز فقط یک عکس با «ارسال عکس همین الان» می‌رود.\nفردا دوباره می‌توانید بفرستید.",
-      kb([[["◀️ بازگشت", "m:main"]]]));
-    return false;
   }
   const usable = await usableMediaItems(env, "photo");
   if (!usable.length) {

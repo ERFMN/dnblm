@@ -338,12 +338,16 @@ console.log("10. Send Photo Now");
     return pf.length === 1 && pf[0].message_id === 5000;
   })());
   check("seeded library: today_media is photo", st0.today_media === "photo");
-  // Second tap: one photo per day guard, no second photo.
+  // Second tap: no daily limit on manual taps (Erfan 2026-12-06) — posts
+  // a second, DIFFERENT photo (posted ids are never re-picked).
+  const firstCaption = photos[0].body.caption;
   resetMock();
   await postUpdate(env, cbUpd(42, OWNER, "send:photo"));
-  check("second send:photo tap posts nothing (one photo per day)",
-    !tgCalls.some((c) => c.method === "sendPhoto")
-    && tgCalls.some((c) => c.body.text && c.body.text.includes("امروز یک عکس فرستاده شده است")));
+  const photos2nd = tgCalls.filter((c) => c.method === "sendPhoto");
+  check("second send:photo tap posts one more photo (no manual daily limit)",
+    photos2nd.length === 1, `got ${photos2nd.length}`);
+  check("second manual photo is a different photo (never re-picked)",
+    photos2nd.length === 1 && photos2nd[0].body.caption !== firstCaption);
   // All-archived library: no usable photo → Persian reply, posts nothing.
   const kv2 = new MockKV(); seedKV(kv2);
   const env2 = freshEnv(kv2); resetMock();
