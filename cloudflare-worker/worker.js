@@ -249,14 +249,30 @@ function randomPicks(items, postedIds, n) {
   }
   return [...pool].sort(() => Math.random() - 0.5).slice(0, n);
 }
+function prevDateStr(dateStr) {
+  const d = new Date(dateStr + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
 async function generateQueue(env, dateStr) {
   const cfg = await loadConfig(env);
   const state = await loadState(env);
   const archive = await loadArchive(env);
   const similar = await loadSimilar(env);
   const posted = new Set(state.posted_ids || []);
-  const arch = randomPicks(archive, posted, cfg.archive_per_day);
-  const sim = randomPicks(similar, posted, cfg.similar_per_day);
+  // Carry over yesterday's unposted queue items so a missed post is never
+  // lost when the day rolls over (seen 2026-12-05: the 4th post vanished
+  // entirely). Only the immediately previous day's queue carries over;
+  // older stale queues are ignored. Carried items go first; fresh random
+  // picks fill the rest.
+  const oldQueue = await loadQueue(env);
+  const isYesterday = oldQueue.date === prevDateStr(dateStr);
+  const carried = isYesterday ? (oldQueue.items || []).filter((q) => q.status === "queued" && !posted.has(q.id)) : [];
+  const carriedArch = carried.filter((q) => (q.source || "archive") === "archive").slice(0, cfg.archive_per_day);
+  const carriedSim = carried.filter((q) => (q.source || "archive") === "similar").slice(0, cfg.similar_per_day);
+  const exclude = new Set([...posted, ...carried.map((c) => c.id)]);
+  const arch = [...carriedArch, ...randomPicks(archive, exclude, Math.max(0, cfg.archive_per_day - carriedArch.length))];
+  const sim = [...carriedSim, ...randomPicks(similar, exclude, Math.max(0, cfg.similar_per_day - carriedSim.length))];
   const queue = { date: dateStr, items: [...arch, ...sim].map((p) => ({
     id: p.id, source: p.source || "archive", text: p.text, status: "queued", scheduled_date: dateStr })) };
   await saveQueue(env, queue);
@@ -290,31 +306,44 @@ function shouldPostNow(cfg, state, now) {
   if (minutes < sh * 60 + sm) return [false, "before today's window"];
   const endMinutes = (eh === 24 && em === 0) ? 24 * 60 : eh * 60 + em;
   if (minutes >= endMinutes) return [false, "after today's window"];
+  const remainingSlots = (cfg.posts_per_day ?? 4) - (state.today_total || 0);
+  // End-of-day catch-up (22:00+): post no matter what. The 120-min gap
+  // used to sit above this check and could block every run after 22:00
+  // when the last post landed late — eating the last slot(s) of the day
+  // (seen 2026-12-05: only 3/4 posts went out).
+  if (minutes >= 22 * 60 && remainingSlots > 0) return [true, "due"];
   if (state.last_post_at) {
     const gapMs = now.epochMs - Date.parse(state.last_post_at);
     if (gapMs < (cfg.min_gap_minutes ?? 120) * 60 * 1000) return [false, "minimum gap not reached"];
   }
   // Cron runs every 15 min (4x/hour): scale the hourly chance down by 4
   // so 4 posts still spread over the 15-hour window instead of bunching.
-  const remainingSlots = (cfg.posts_per_day ?? 4) - (state.today_total || 0);
   const remainingHours = Math.max(1, (endMinutes - minutes) / 60);
   let chance = Math.min(0.85, (remainingSlots / remainingHours) * 0.9) / 4;
-  if (minutes >= 22 * 60 && remainingSlots > 0) chance = 1.0; // end-of-day catch-up
   if (Math.random() > chance) return [false, `random skip this run (chance was ${chance.toFixed(2)})`];
   return [true, "due"];
 }
-async function recordPost(env, state, stats, source, item, messageId) {
+async function recordPost(env, state, stats, source, item, messageId, opts = {}) {
   const today = nowTehran().date;
-  state.today_total = (state.today_total || 0) + 1;
-  if (source === "archive" || source === "manual") state.today_archive = (state.today_archive || 0) + 1;
-  else state.today_similar = (state.today_similar || 0) + 1;
-  state.last_post_at = new Date().toISOString();
+  // Manual owner posts (Send Now / Send Photo Now) are the owner's own
+  // work: they must NOT consume the bot's daily auto quota and must NOT
+  // reset the auto gap timer — otherwise every manual tap eats one auto
+  // post and can block the rest of the day (seen 2026-12-05/06).
+  const manual = !!opts.manual;
+  if (!manual) {
+    state.today_total = (state.today_total || 0) + 1;
+    if (source === "archive" || source === "manual") state.today_archive = (state.today_archive || 0) + 1;
+    else state.today_similar = (state.today_similar || 0) + 1;
+    state.last_post_at = new Date().toISOString();
+  }
   state.total_posts = (state.total_posts || 0) + 1;
   (state.posted_ids = state.posted_ids || []).push(item.id);
   (stats.posts = stats.posts || []).push({
     message_id: messageId, date: today, link: `https://t.me/${CHANNEL_USERNAME}/${messageId}`,
     source, item_id: item.id, text_preview: ((item.text || item.caption || "").slice(0, 60)),
-    views: null, reactions: null, note: "views/reactions are not available via the Bot API",
+    views: null, reactions: null,
+    ...(manual ? { manual: true } : {}),
+    note: manual ? "manual owner post — not counted in daily auto quota" : "views/reactions are not available via the Bot API",
   });
   const queue = await loadQueue(env);
   let changed = false;
@@ -674,7 +703,7 @@ async function sendNow(env, ctx, itemId, cfg, state, chatId, messageId) {
   }
   const mid = res.result.message_id;
   const stats = await loadStats(env);
-  await recordPost(env, state, stats, source, item, mid);
+  await recordPost(env, state, stats, source, item, mid, { manual: true });
   // Forward: enqueue + waitUntil delayed attempt (cron is the backup).
   await enqueueForward(env, mid, cfg);
   scheduleDelayedForward(env, ctx, mid, cfg);
@@ -745,7 +774,7 @@ async function sendPhotoNow(env, ctx, cfg, state, chatId, messageId) {
   }
   const mid = res.result.message_id;
   const stats = await loadStats(env);
-  await recordPost(env, state, stats, "similar", { id: item.id, caption }, mid);
+  await recordPost(env, state, stats, "similar", { id: item.id, caption }, mid, { manual: true });
   state.today_media = "photo";
   await saveState(env, state);
   await enqueueForward(env, mid, cfg);

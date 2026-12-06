@@ -166,6 +166,12 @@ console.log("4. Send Now");
   check("first queue item marked posted", q1.items[0].status === "posted");
   const st1 = JSON.parse(kv.map.get("state"));
   check("posted_ids includes first item", st1.posted_ids.includes("arch-2024-06-01-3578"));
+  check("manual Send Now does NOT consume the daily auto quota (today_total stays 0 after rollover reset)",
+    st1.today_total === 0, `got ${st1.today_total}`);
+  check("manual Send Now does NOT reset the auto gap timer",
+    st1.last_post_at === "2026-12-02T21:03:26.254275+03:30", st1.last_post_at || "");
+  check("manual post is marked manual in stats",
+    (JSON.parse(kv.map.get("stats")).posts || []).some((p) => p.message_id === 5000 && p.manual === true));
   check("forward enqueued with due_at ~+60s", (() => {
     const pf = JSON.parse(kv.map.get("pending_forwards") || "[]");
     return pf.length === 1 && pf[0].message_id === 5000 && pf[0].due_at > Date.now() && pf[0].due_at <= Date.now() + 65000;
@@ -217,6 +223,11 @@ console.log("6. random queue");
   const arch = JSON.parse(kv.map.get("archive")).posts;
   const idx = new Map(arch.map((p, i) => [p.id, i]));
   const q1 = await T.generateQueue(env, "2027-01-01");
+  // Simulate the day actually posting: mark q1's items posted so the
+  // next day's queue picks fresh items instead of carrying them over.
+  const st6 = JSON.parse(kv.map.get("state"));
+  st6.posted_ids = [...(st6.posted_ids || []), ...q1.items.map((i) => i.id)];
+  kv.map.set("state", JSON.stringify(st6));
   const q2 = await T.generateQueue(env, "2027-01-02");
   check("queue is 2 archive + 2 similar", q1.items.filter((i) => i.source === "archive").length === 2
     && q1.items.filter((i) => i.source === "similar").length === 2);
@@ -231,6 +242,11 @@ console.log("7. cron gating");
 {
   const kv = new MockKV(); seedKV(kv);
   const env = freshEnv(kv); resetMock();
+  // Pin start_date to the far future: the seeded repo config now starts
+  // 2026-12-03 (already past), so the test must set its own future date.
+  const cfg7 = JSON.parse(kv.map.get("config"));
+  cfg7.start_date = "2999-01-01";
+  kv.map.set("config", JSON.stringify(cfg7));
   const before = await T.doScheduled(env, NOOP_CTX);
   check("cron before start_date posts nothing", before.posted === false && sentToChannel().length === 0, before.reason || "");
   check("cron before start_date: queue still 2026-12-29 (no regen needed)",
@@ -358,6 +374,33 @@ console.log("10. Send Photo Now");
     photos2[0]?.body.caption?.slice(-30));
   const st1 = JSON.parse(kv.map.get("state"));
   check("usable photo (file_id): id in posted_ids", st1.posted_ids.includes("lib-photo-test"));
+}
+
+// ---- 11. catch-up beats gap + yesterday's leftovers carry over ----------
+console.log("11. catch-up + carry-over (2026-12-05 debug)");
+{
+  const cfg = { start_date: "2026-01-01", enabled: true, posts_per_day: 4,
+    window_start: "09:00", window_end: "24:00", min_gap_minutes: 120 };
+  const state = { today_total: 3, today_archive: 2, today_similar: 1,
+    last_post_at: new Date(Date.now() - 30 * 60 * 1000).toISOString() };
+  const [okLate] = T.shouldPostNow(cfg, state, { date: "2026-12-06", hour: 22, minute: 30, epochMs: Date.now() });
+  check("22:30 catch-up posts despite 30-min gap", okLate === true);
+  const [okEarly, reasonEarly] = T.shouldPostNow(cfg, state, { date: "2026-12-06", hour: 21, minute: 0, epochMs: Date.now() });
+  check("21:00 with 30-min gap still blocked", okEarly === false && String(reasonEarly).includes("gap"), reasonEarly || "");
+  // Carry-over: yesterday's queue with one unposted similar item left.
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv);
+  const q = JSON.parse(kv.map.get("queue"));
+  q.date = "2026-12-05";
+  q.items.forEach((i) => { i.status = "posted"; });
+  q.items[3].status = "queued"; // sim-004 left over
+  kv.map.set("queue", JSON.stringify(q));
+  const qNew = await T.generateQueue(env, "2026-12-06");
+  check("leftover queued item carried into today's queue",
+    qNew.items.some((i) => i.id === "sim-004" && i.status === "queued" && i.scheduled_date === "2026-12-06"));
+  check("carried queue still 2 archive + 2 similar",
+    qNew.items.filter((i) => i.source === "archive").length === 2
+    && qNew.items.filter((i) => i.source === "similar").length === 2);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
