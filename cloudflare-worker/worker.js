@@ -21,7 +21,7 @@
 //  * No test posts to the live channel without Erfan's approval.
 //  * Owner: Telegram ID 100135841 only. Password stored as SHA-256 only.
 
-const VERSION = "2.4.0-cf1";
+const VERSION = "2.4.1-cf1";
 const CHANNEL_ID = -1001363434981;
 const CHANNEL_USERNAME = "DNBLM";
 const BOT_ID = 9183823986;
@@ -127,6 +127,7 @@ function footerFor(source) {
 function formatPost(text, source = "archive") {
   let clean = (text || "").replace(/^\s*@DNBLM\s*(\|\s*\+)?\s*$/gm, "").trim();
   clean = clean.replace(/\s*@DNBLM\s*(\|\s*\+)?\s*$/, "").trim();
+  if (!clean) return footerFor(source); // no caption → footer only, no blank lines
   return `${clean}\n\n${footerFor(source)}`;
 }
 
@@ -406,13 +407,10 @@ async function doPost(env) {
     const usable = await usableMediaItems(env, kind);
     if (usable.length) {
       const item = usable[0];
-      let caption = (item.caption || "").trim();
-      let capSource = "similar";
-      if (!caption) {
-        const q2 = await loadQueue(env);
-        const { source, item: capItem } = pickNext(q2, cfg, state, await loadArchive(env), await loadSimilar(env));
-        if (capItem) { capSource = capItem.source || capSource; caption = capItem.text || ""; }
-      }
+      // Caption must fit the photo (Erfan 2026-12-11): the item's own
+      // caption, or none (footer only). Never borrow a random queue text.
+      const caption = (item.caption || "").trim();
+      const capSource = "similar";
       const res = await sendMedia(env, { ...item, caption }, capSource);
       if (!res.ok) {
         stats.totals = stats.totals || {};
@@ -754,13 +752,10 @@ async function sendPhotoNow(env, ctx, cfg, state, chatId, messageId) {
     return false;
   }
   const item = usable[Math.floor(Math.random() * usable.length)];
-  let caption = (item.caption || "").trim();
-  let capSource = "similar"; // media captions are new content
-  if (!caption) {
-    const q2 = await loadQueue(env);
-    const { source, item: capItem } = pickNext(q2, cfg, state, await loadArchive(env), await loadSimilar(env));
-    if (capItem) { capSource = capItem.source || capSource; caption = capItem.text || ""; }
-  }
+  // Caption must fit the photo (Erfan 2026-12-11): the item's own
+  // caption, or none (footer only). Never borrow a random queue text.
+  const caption = (item.caption || "").trim();
+  const capSource = "similar"; // media captions are new content
   const res = await sendMedia(env, { ...item, caption }, capSource);
   if (!res.ok) {
     await panelEdit(env, chatId, messageId,
@@ -861,13 +856,10 @@ async function sendMusicNow(env, ctx, cfg, state, chatId, messageId) {
     return false;
   }
   const item = usable[Math.floor(Math.random() * usable.length)];
-  let caption = (item.caption || "").trim();
-  let capSource = "similar";
-  if (!caption) {
-    const q2 = await loadQueue(env);
-    const { source, item: capItem } = pickNext(q2, cfg, state, await loadArchive(env), await loadSimilar(env));
-    if (capItem) { capSource = capItem.source || capSource; caption = capItem.text || ""; }
-  }
+  // Caption must fit the track (Erfan 2026-12-11): the item's own
+  // caption, or none (footer only). Never borrow a random queue text.
+  const caption = (item.caption || "").trim();
+  const capSource = "similar";
   const res = await sendMedia(env, { ...item, caption }, capSource);
   if (!res.ok) {
     await panelEdit(env, chatId, messageId,

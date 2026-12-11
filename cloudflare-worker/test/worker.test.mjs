@@ -477,6 +477,28 @@ console.log("12. uploads + send music");
   check("send:music with empty library posts nothing",
     !tgCalls.some((c) => c.method === "sendAudio")
     && tgCalls.some((c) => c.body.text && c.body.text.includes("موزیکی برای ارسال نیست")));
+
+  // Caption-less media posts footer-only — never a borrowed queue text
+  // (Erfan 2026-12-11: caption fits the photo, or no caption).
+  const kv3 = new MockKV(); seedKV(kv3);
+  const env3 = freshEnv(kv3);
+  kv3.map.set("media-library", JSON.stringify({ items: [
+    { id: "upl-photo-nocap", type: "photo", file_id: "NOCAP_PHOTO", caption: "", status: "usable (owner upload)" },
+    { id: "upl-audio-nocap", type: "audio", file_id: "NOCAP_AUDIO", caption: "", status: "usable (owner upload)" },
+  ] }));
+  kv3.map.set("media", JSON.stringify({ items: [] }));
+  resetMock();
+  await postUpdate(env3, cbUpd(58, OWNER, "send:photo"));
+  const nocapPhotos = tgCalls.filter((c) => c.method === "sendPhoto" && c.body.chat_id === -1001363434981);
+  check("caption-less photo posts footer-only (no borrowed text)",
+    nocapPhotos.length === 1 && nocapPhotos[0].body.caption === "@DNBLM | +",
+    nocapPhotos[0]?.body.caption);
+  resetMock();
+  await postUpdate(env3, cbUpd(59, OWNER, "send:music"));
+  const nocapAudios = tgCalls.filter((c) => c.method === "sendAudio" && c.body.chat_id === -1001363434981);
+  check("caption-less track posts footer-only (no borrowed text)",
+    nocapAudios.length === 1 && nocapAudios[0].body.caption === "@DNBLM | +",
+    nocapAudios[0]?.body.caption);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
