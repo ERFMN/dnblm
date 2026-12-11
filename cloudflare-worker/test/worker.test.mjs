@@ -32,7 +32,10 @@ function seedKV(kv) {
     kv.map.set(key, readFileSync(path.join(DATA, `${key}.json`), "utf-8"));
   }
 }
-function freshEnv(kv) { return { DNBLM_KV: kv, TELEGRAM_BOT_TOKEN: "TEST_TOKEN" }; }
+function freshEnv(kv) {
+  return { DNBLM_KV: kv, TELEGRAM_BOT_TOKEN: "TEST_TOKEN",
+    AI: { run: async () => ({ response: "یه کپشن تستی" }) } };
+}
 const NOOP_CTX = { waitUntil: () => {} };
 
 let msgId = 5000;
@@ -57,6 +60,14 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.includes("api.telegram.org")) {
     const method = u.split("/").pop();
     const body = init.body ? (typeof init.body === "string" ? JSON.parse(init.body) : {}) : {};
+    if (u.includes("/file/bot")) {
+      // Mocked Telegram file download (auto-caption path).
+      return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([0xff, 0xd8, 0xff]).buffer, text: async () => "", json: async () => ({}) };
+    }
+    if (method === "getFile") {
+      tgCalls.push({ method, body });
+      return { ok: true, json: async () => ({ ok: true, result: { file_path: "photos/file_0.jpg" } }) };
+    }
     if (init.body && typeof init.body.get === "function") {
       // Multipart (sendPhoto/sendAudio via file upload): pull the caption out.
       body._multipart = true;
@@ -499,6 +510,26 @@ console.log("12. uploads + send music");
   check("caption-less track posts footer-only (no borrowed text)",
     nocapAudios.length === 1 && nocapAudios[0].body.caption === "@DNBLM | +",
     nocapAudios[0]?.body.caption);
+
+  // Auto-caption: caption-less photo upload gets an AI caption (mocked).
+  const kv4 = new MockKV(); seedKV(kv4);
+  const env4 = freshEnv(kv4); resetMock();
+  await postUpdate(env4, photoUpd(60, OWNER, "UPLOAD_PHOTO_NOCAP", undefined));
+  const autoCap = JSON.parse(kv4.map.get("media-library")).items.find((i) => i.file_id === "UPLOAD_PHOTO_NOCAP");
+  check("caption-less upload gets an auto caption", !!autoCap && autoCap.caption === "یه کپشن تستی",
+    autoCap?.caption);
+  check("auto caption shown in confirmation",
+    sentToOwner().some((c) => c.body.text && c.body.text.includes("کپشنش: «یه کپشن تستی»")));
+  // AI failure: upload still stored, caption stays empty, honest note.
+  const kv5 = new MockKV(); seedKV(kv5);
+  const env5 = freshEnv(kv5);
+  env5.AI = { run: async () => { throw new Error("ai down"); } };
+  resetMock();
+  await postUpdate(env5, photoUpd(61, OWNER, "UPLOAD_PHOTO_AIFAIL", undefined));
+  const noCap = JSON.parse(kv5.map.get("media-library")).items.find((i) => i.file_id === "UPLOAD_PHOTO_AIFAIL");
+  check("AI failure: upload stored without caption", !!noCap && noCap.caption === "");
+  check("AI failure: honest note in confirmation",
+    sentToOwner().some((c) => c.body.text && c.body.text.includes("کپشنش نوشته نشد")));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

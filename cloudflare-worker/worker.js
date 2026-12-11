@@ -21,7 +21,7 @@
 //  * No test posts to the live channel without Erfan's approval.
 //  * Owner: Telegram ID 100135841 only. Password stored as SHA-256 only.
 
-const VERSION = "2.4.1-cf1";
+const VERSION = "2.5.0-cf1";
 const CHANNEL_ID = -1001363434981;
 const CHANNEL_USERNAME = "DNBLM";
 const BOT_ID = 9183823986;
@@ -810,6 +810,44 @@ function uploadFromMessage(msg) {
   }
   return null;
 }
+// Auto-caption (Erfan 2026-12-11: "بات خودش اتوماتیک بنویسه"): a photo
+// uploaded without a caption gets one written by Workers AI vision, in
+// Erfan's colloquial voice, fitting the photo's mood. Any failure leaves
+// the caption empty — the photo then posts footer-only, never with a
+// borrowed or invented text.
+const CAPTION_PROMPT = "You write captions for a Persian Telegram channel. Look at the photo and write ONE short caption in colloquial spoken Persian (محاوره‌ای, the way people actually talk: میذاری not می‌گذاری, مثه not مثل, نمی‌دونم not نمی‌دانم) that fits the mood of the photo. Style: short blunt aphorism, a little melancholic, about being alone, different, or quiet. Examples of the style: «هدفونو که میذاری دنیا صدا نداره» «بین همه تنهایی ولی آرومی» «بعضی وقتا بهترین جا همون جاییه که کسی نیست». Output ONLY the caption itself, one line, no quotes, no hashtags, no emoji, maximum 10 words.";
+function cleanCaption(raw) {
+  let s = String(raw || "").trim().split("\n")[0].trim();
+  s = s.replace(/^[«"“'']+|[»"”'']+$/g, "").trim();
+  s = s.replace(/[.。]+$/, "").trim();
+  if (!s || s.length > 120) return "";
+  if (!/[\u0600-\u06FF]/.test(s)) return ""; // must contain Persian
+  return s;
+}
+async function generateCaption(env, fileId) {
+  if (!env.AI || typeof env.AI.run !== "function") return "";
+  try {
+    const gf = await tgApi(env, "getFile", { file_id: fileId });
+    if (!gf.ok || !gf.result || !gf.result.file_path) return "";
+    const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
+    const res = await fetch(`https://api.telegram.org/file/bot${token}/${gf.result.file_path}`);
+    if (!res.ok) return "";
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bin = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    const out = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
+      messages: [{ role: "user", content: [
+        { type: "text", text: CAPTION_PROMPT },
+        { type: "image_url", image_url: { url: `data:image/jpeg;base64,${btoa(bin)}` } },
+      ] }],
+      max_tokens: 120,
+    });
+    return cleanCaption((out && out.response) || (out && out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content) || "");
+  } catch { return ""; }
+}
 async function handleUpload(env, chatId, msg) {
   const up = uploadFromMessage(msg);
   if (!up) return false;
@@ -822,18 +860,27 @@ async function handleUpload(env, chatId, msg) {
       `ℹ️ این قبلاً تو لیسته.\nالان ${faNum(pc)} عکس و ${faNum(ac)} موزیک قابل استفاده تو لیست هستن.`, back);
     return true;
   }
-  lib.items.push({
+  const entry = {
     id: `upl-${up.type}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
     type: up.type, file_id: up.file_id, caption: up.caption || "",
     title: up.title || "", performer: up.performer || "",
     license: "owner upload", status: "usable (owner upload)",
     source: "telegram-upload", added_at: new Date().toISOString(),
-  });
+  };
+  let autoCaption = "";
+  if (up.type === "photo" && !up.caption) {
+    autoCaption = await generateCaption(env, up.file_id);
+    if (autoCaption) entry.caption = autoCaption;
+  }
+  lib.items.push(entry);
   await kvPut(env, "media-library", lib);
   const [pc, ac] = await mediaCounts(env);
   const label = up.type === "photo" ? "📷 عکس" : "🎵 موزیک";
+  let note = "";
+  if (autoCaption) note = `\nکپشنش: «${autoCaption}»`;
+  else if (up.type === "photo" && !up.caption) note = "\nکپشنش نوشته نشد؛ فقط با تگ منتشر می‌شه.";
   await panelReply(env, chatId,
-    `✅ ${label} به لیست اضافه شد.\nالان ${faNum(pc)} عکس و ${faNum(ac)} موزیک قابل استفاده تو لیست هستن.`, back);
+    `✅ ${label} به لیست اضافه شد.${note}\nالان ${faNum(pc)} عکس و ${faNum(ac)} موزیک قابل استفاده تو لیست هستن.`, back);
   return true;
 }
 
