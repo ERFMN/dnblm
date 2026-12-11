@@ -34,7 +34,7 @@ function seedKV(kv) {
 }
 function freshEnv(kv) {
   return { DNBLM_KV: kv, TELEGRAM_BOT_TOKEN: "TEST_TOKEN",
-    AI: { run: async () => ({ response: "یه کپشن تستی" }) } };
+    AI: { run: async () => ({ response: "Headphones on, world off." }) } };
 }
 const NOOP_CTX = { waitUntil: () => {} };
 
@@ -516,10 +516,10 @@ console.log("12. uploads + send music");
   const env4 = freshEnv(kv4); resetMock();
   await postUpdate(env4, photoUpd(60, OWNER, "UPLOAD_PHOTO_NOCAP", undefined));
   const autoCap = JSON.parse(kv4.map.get("media-library")).items.find((i) => i.file_id === "UPLOAD_PHOTO_NOCAP");
-  check("caption-less upload gets an auto caption", !!autoCap && autoCap.caption === "یه کپشن تستی",
+  check("caption-less upload gets an auto caption", !!autoCap && autoCap.caption === "headphones on, world off",
     autoCap?.caption);
   check("auto caption shown in confirmation",
-    sentToOwner().some((c) => c.body.text && c.body.text.includes("کپشنش: «یه کپشن تستی»")));
+    sentToOwner().some((c) => c.body.text && c.body.text.includes("کپشنش: «headphones on, world off»")));
   // AI failure: upload still stored, caption stays empty, honest note.
   const kv5 = new MockKV(); seedKV(kv5);
   const env5 = freshEnv(kv5);
@@ -530,6 +530,21 @@ console.log("12. uploads + send music");
   check("AI failure: upload stored without caption", !!noCap && noCap.caption === "");
   check("AI failure: honest note in confirmation",
     sentToOwner().some((c) => c.body.text && c.body.text.includes("کپشنش نوشته نشد")));
+
+  // Caption language setting: fa produces a Persian caption; toggle flips.
+  const kv6 = new MockKV(); seedKV(kv6);
+  const cfg6 = JSON.parse(kv6.map.get("config")); cfg6.caption_lang = "fa";
+  kv6.map.set("config", JSON.stringify(cfg6));
+  const env6 = freshEnv(kv6);
+  env6.AI = { run: async () => ({ response: "یه کپشن فارسی" }) };
+  resetMock();
+  await postUpdate(env6, photoUpd(62, OWNER, "UPLOAD_PHOTO_FA", undefined));
+  const faCap = JSON.parse(kv6.map.get("media-library")).items.find((i) => i.file_id === "UPLOAD_PHOTO_FA");
+  check("caption_lang=fa stores the Persian auto caption", !!faCap && faCap.caption === "یه کپشن فارسی", faCap?.caption);
+  resetMock();
+  await postUpdate(env6, cbUpd(63, OWNER, "s:captionlang"));
+  check("caption language toggle flips fa to en",
+    JSON.parse(kv6.map.get("config")).caption_lang === "en");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

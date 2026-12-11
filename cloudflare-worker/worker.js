@@ -21,7 +21,7 @@
 //  * No test posts to the live channel without Erfan's approval.
 //  * Owner: Telegram ID 100135841 only. Password stored as SHA-256 only.
 
-const VERSION = "2.5.0-cf1";
+const VERSION = "2.5.1-cf1";
 const CHANNEL_ID = -1001363434981;
 const CHANNEL_USERNAME = "DNBLM";
 const BOT_ID = 9183823986;
@@ -82,7 +82,7 @@ function defaultConfig() {
     forwarding_enabled: true, forward_delay_seconds: 60, forward_max_per_day: 2,
     forward_targets: [{ chat_id: -1002115697205, name: "DNBLMGP", enabled: true }],
     media_enabled: true, media_every_n_posts: 5, photo_days_per_week: 5,
-    photo_weekdays: [5, 6, 0, 1, 2],
+    photo_weekdays: [5, 6, 0, 1, 2], caption_lang: "en",
     channel_id: CHANNEL_ID, channel_username: CHANNEL_USERNAME,
   };
 }
@@ -579,20 +579,24 @@ function settingsText(cfg) {
   const pw = cfg.panel_password_sha256 ? "✅ تنظیم شده" : "❌ تنظیم نشده";
   const fwd = cfg.forwarding_enabled ? "✅ روشن" : "❌ خاموش";
   const media = cfg.media_enabled ? "✅ روشن" : "❌ خاموش";
+  const lang = cfg.caption_lang === "fa" ? "فارسی" : "انگلیسی";
   return (
     "⚙️ تنظیمات\n"
     + "━━━━━━━━━━━━━━\n"
     + `🕘 پنجره‌ی پست: ${cfg.window_start} تا ${cfg.window_end} تهران\n`
     + `🔁 فوروارد به گروه‌ها: ${fwd} (تاخیر ${cfg.forward_delay_seconds} ثانیه، سقف ${cfg.forward_max_per_day} در روز)\n`
     + `📷 عکس: ${media} (عکس ${cfg.photo_days_per_week || 5} روز در هفته؛ 🎵 موزیک فعلاً متوقف است)\n`
+    + `🌐 زبان کپشن عکس: ${lang}\n`
     + `🔑 رمز پنل: ${pw}\n`
     + "یک مورد را انتخاب کنید:"
   );
 }
-function settingsKb() {
+function settingsKb(cfg) {
+  const lang = cfg && cfg.caption_lang === "fa" ? "فارسی" : "انگلیسی";
   return kb([
     [["🕘 ساعت‌ها", "s:hours"], ["🔁 فوروارد", "s:forward"]],
     [["📷 عکس", "m:media"], ["🔑 رمز پنل", "s:password"]],
+    [[`🌐 زبان کپشن: ${lang}`, "s:captionlang"]],
     [["◀️ بازگشت", "m:main"]],
   ]);
 }
@@ -658,7 +662,7 @@ async function showSection(env, chatId, messageId, section, cfg, state) {
   if (section === "queue") return panelEdit(env, chatId, messageId, await queueText(env), await queueKb(env));
   if (section === "today") return panelEdit(env, chatId, messageId, await todayText(env), await todayKb(env));
   if (section === "media") return panelEdit(env, chatId, messageId, await mediaText(env, cfg), mediaKb(cfg));
-  if (section === "settings") return panelEdit(env, chatId, messageId, settingsText(cfg), settingsKb());
+  if (section === "settings") return panelEdit(env, chatId, messageId, settingsText(cfg), settingsKb(cfg));
   if (section === "forward") return panelEdit(env, chatId, messageId, forwardText(cfg, state),
     kb([[[cfg.forwarding_enabled ? "🔁 خاموش کردن" : "🔁 روشن کردن", "s:forward"]], [["◀️ بازگشت", "m:main"]]]));
   if (section === "stats") return panelEdit(env, chatId, messageId, await statsText(env, cfg, state), kb([[["◀️ بازگشت", "m:main"]]]));
@@ -815,16 +819,25 @@ function uploadFromMessage(msg) {
 // Erfan's colloquial voice, fitting the photo's mood. Any failure leaves
 // the caption empty — the photo then posts footer-only, never with a
 // borrowed or invented text.
-const CAPTION_PROMPT = "You write captions for a Persian Telegram channel. Look at the photo and write ONE short caption in colloquial spoken Persian (محاوره‌ای, the way people actually talk: میذاری not می‌گذاری, مثه not مثل, نمی‌دونم not نمی‌دانم) that fits the mood of the photo. Style: short blunt aphorism, a little melancholic, about being alone, different, or quiet. Examples of the style: «هدفونو که میذاری دنیا صدا نداره» «بین همه تنهایی ولی آرومی» «بعضی وقتا بهترین جا همون جاییه که کسی نیست». Output ONLY the caption itself, one line, no quotes, no hashtags, no emoji, maximum 10 words.";
-function cleanCaption(raw) {
+const CAPTION_PROMPTS = {
+  en: "You write captions for a Telegram channel. Look at the photo and write ONE short caption in English only that fits the mood of the photo. Style: short blunt aphorism, a little melancholic, about being alone, different, or quiet. All lowercase, no period at the end. Examples of the style: \"headphones on, world off\" \"alone in the crowd, and fine with it\" \"sometimes the best place is where nobody is\" \"don't be like me\". Output ONLY the caption itself, one line, no quotes, no hashtags, no emoji, maximum 8 words.",
+  fa: "You write captions for a Persian Telegram channel. Look at the photo and write ONE short caption in colloquial spoken Persian (محاوره‌ای, the way people actually talk: میذاری not می‌گذاری, مثه not مثل, نمی‌دونم not نمی‌دانم) that fits the mood of the photo. Style: short blunt aphorism, a little melancholic, about being alone, different, or quiet. Examples of the style: «هدفونو که میذاری دنیا صدا نداره» «بین همه تنهایی ولی آرومی» «بعضی وقتا بهترین جا همون جاییه که کسی نیست». Output ONLY the caption itself, one line, no quotes, no hashtags, no emoji, maximum 10 words.",
+};
+function cleanCaption(raw, lang) {
   let s = String(raw || "").trim().split("\n")[0].trim();
   s = s.replace(/^[«"“'']+|[»"”'']+$/g, "").trim();
   s = s.replace(/[.。]+$/, "").trim();
   if (!s || s.length > 120) return "";
-  if (!/[\u0600-\u06FF]/.test(s)) return ""; // must contain Persian
+  if (lang === "fa") {
+    if (!/[\u0600-\u06FF]/.test(s)) return ""; // must contain Persian
+    return s;
+  }
+  s = s.toLowerCase();
+  if (!/[A-Za-z]/.test(s)) return ""; // English only
+  if (/[\u0600-\u06FF]/.test(s)) return ""; // no Persian in English captions
   return s;
 }
-async function generateCaption(env, fileId) {
+async function generateCaption(env, fileId, lang) {
   if (!env.AI || typeof env.AI.run !== "function") return "";
   try {
     const gf = await tgApi(env, "getFile", { file_id: fileId });
@@ -840,15 +853,15 @@ async function generateCaption(env, fileId) {
     }
     const out = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
       messages: [{ role: "user", content: [
-        { type: "text", text: CAPTION_PROMPT },
+        { type: "text", text: CAPTION_PROMPTS[lang === "fa" ? "fa" : "en"] },
         { type: "image_url", image_url: { url: `data:image/jpeg;base64,${btoa(bin)}` } },
       ] }],
       max_tokens: 120,
     });
-    return cleanCaption((out && out.response) || (out && out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content) || "");
+    return cleanCaption((out && out.response) || (out && out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content) || "", lang);
   } catch { return ""; }
 }
-async function handleUpload(env, chatId, msg) {
+async function handleUpload(env, chatId, msg, cfg) {
   const up = uploadFromMessage(msg);
   if (!up) return false;
   const lib = (await kvGet(env, "media-library", { items: [] })) || { items: [] };
@@ -869,7 +882,7 @@ async function handleUpload(env, chatId, msg) {
   };
   let autoCaption = "";
   if (up.type === "photo" && !up.caption) {
-    autoCaption = await generateCaption(env, up.file_id);
+    autoCaption = await generateCaption(env, up.file_id, cfg && cfg.caption_lang === "fa" ? "fa" : "en");
     if (autoCaption) entry.caption = autoCaption;
   }
   lib.items.push(entry);
@@ -979,6 +992,10 @@ async function handleCallback(env, ctx, upd, cfg, state) {
   } else if (data === "s:media") {
     cfg.media_enabled = !cfg.media_enabled; await saveConfig(env, cfg); changed = true;
     await showSection(env, chatId, messageId, "media", cfg, state);
+  } else if (data === "s:captionlang") {
+    cfg.caption_lang = cfg.caption_lang === "fa" ? "en" : "fa";
+    await saveConfig(env, cfg); changed = true;
+    await showSection(env, chatId, messageId, "settings", cfg, state);
   } else if (data.startsWith("q:skip:") || data.startsWith("q:del:")) {
     const n = Number(data.split(":").pop());
     const items = queueItems(await loadQueue(env));
@@ -1139,7 +1156,7 @@ async function handleUpdate(env, ctx, upd) {
   // Owner uploads: a photo/audio message goes into the media library
   // (Erfan 2026-12-11). Checked before the text guard — uploads have no
   // text, only an optional caption.
-  if (uploadFromMessage(msg)) { await handleUpload(env, chat.id, msg); return; }
+  if (uploadFromMessage(msg)) { await handleUpload(env, chat.id, msg, cfg); return; }
   if (!text) return;
   if (!text.startsWith("/")) { await handlePendingText(env, chat.id, senderId, text, cfg, state); return; }
   await handleCommand(env, chat.id, senderId, text, cfg, state);
