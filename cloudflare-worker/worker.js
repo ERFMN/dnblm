@@ -21,7 +21,7 @@
 //  * No test posts to the live channel without Erfan's approval.
 //  * Owner: Telegram ID 100135841 only. Password stored as SHA-256 only.
 
-const VERSION = "2.3.1-cf1";
+const VERSION = "2.4.0-cf1";
 const CHANNEL_ID = -1001363434981;
 const CHANNEL_USERNAME = "DNBLM";
 const BOT_ID = 9183823986;
@@ -477,7 +477,8 @@ const PANEL_HELP = (
   + "/hours <شروع>-<پایان> — مثلا /hours 10:00-23:00\n"
   + "/setpassword <رمز> — رمز پنل وب (فقط هش ذخیره می‌شود)\n"
   + "/stats — آمار\n"
-  + "ارسال فوری: در بخش «صف» یا «پست‌های امروز»، دکمه‌ی «🚀 ارسال همین الان» پست را همان لحظه می‌فرستد."
+  + "ارسال فوری: در بخش «صف» یا «پست‌های امروز»، دکمه‌ی «🚀 ارسال همین الان» پست را همان لحظه می‌فرستد.\n"
+  + "عکس یا موزیک برای همین بات بفرستید تا به لیست اضافه شود؛ بعد با دکمه‌های «ارسال عکس/موزیک همین الان» منتشر می‌شود."
 );
 const kb = (rows) => ({ inline_keyboard: rows.map((row) => row.map(([text, callback_data]) => ({ text, callback_data }))) });
 function mainMenuText(cfg, state) {
@@ -499,7 +500,7 @@ function mainMenuKb(cfg) {
     [["✍️ پست دستی", "m:add"], ["🚀 ارسال بعدی همین الان", "send:next"]],
     [[toggle, "m:toggle"], ["🔁 فوروارد", "m:forward"]],
     [["⚙️ تنظیمات", "m:settings"], ["📊 آمار", "m:stats"]],
-    [["📷 ارسال عکس همین الان", "send:photo"]],
+    [["📷 ارسال عکس همین الان", "send:photo"], ["🎵 ارسال موزیک همین الان", "send:music"]],
   ]);
 }
 const SOURCE_LABEL = { archive: "🗄️ آرشیو", similar: "✨ مشابه +", manual: "✍️ دستی +" };
@@ -783,6 +784,111 @@ async function sendPhotoNow(env, ctx, cfg, state, chatId, messageId) {
   return false;
 }
 
+// ---------------------------------------------------------------- uploads (owner sends photo/music → library)
+// Erfan 2026-12-11: he sends photos/music files to the bot and the bot
+// puts them in its media library. Telegram gives every uploaded file a
+// file_id, which sendMedia already knows how to post. Albums arrive as
+// one update per item, so each item is added (and confirmed) separately.
+function uploadFromMessage(msg) {
+  if (Array.isArray(msg.photo) && msg.photo.length) {
+    const largest = msg.photo[msg.photo.length - 1];
+    return { type: "photo", file_id: largest.file_id, caption: (msg.caption || "").trim() };
+  }
+  if (msg.audio && msg.audio.file_id) {
+    const title = (msg.audio.title || "").trim();
+    const performer = (msg.audio.performer || "").trim();
+    const autoCaption = [title, performer].filter(Boolean).join(" — ");
+    return { type: "audio", file_id: msg.audio.file_id,
+      caption: (msg.caption || "").trim() || autoCaption,
+      title, performer, duration: msg.audio.duration || null };
+  }
+  const doc = msg.document || {};
+  if (doc.file_id && typeof doc.mime_type === "string") {
+    if (doc.mime_type.startsWith("image/")) {
+      return { type: "photo", file_id: doc.file_id, caption: (msg.caption || "").trim() };
+    }
+    if (doc.mime_type.startsWith("audio/")) {
+      return { type: "audio", file_id: doc.file_id,
+        caption: (msg.caption || "").trim() || (doc.file_name || "").replace(/\.[a-z0-9]+$/i, ""),
+        title: doc.file_name || "", performer: "", duration: null };
+    }
+  }
+  return null;
+}
+async function handleUpload(env, chatId, msg) {
+  const up = uploadFromMessage(msg);
+  if (!up) return false;
+  const lib = (await kvGet(env, "media-library", { items: [] })) || { items: [] };
+  lib.items = lib.items || [];
+  const back = kb([[["📷 ارسال عکس همین الان", "send:photo"], ["🎵 ارسال موزیک همین الان", "send:music"]], [["◀️ منو", "m:main"]]]);
+  if (lib.items.some((i) => i.file_id && i.file_id === up.file_id)) {
+    const [pc, ac] = await mediaCounts(env);
+    await panelReply(env, chatId,
+      `ℹ️ این قبلاً تو لیسته.\nالان ${faNum(pc)} عکس و ${faNum(ac)} موزیک قابل استفاده تو لیست هستن.`, back);
+    return true;
+  }
+  lib.items.push({
+    id: `upl-${up.type}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+    type: up.type, file_id: up.file_id, caption: up.caption || "",
+    title: up.title || "", performer: up.performer || "",
+    license: "owner upload", status: "usable (owner upload)",
+    source: "telegram-upload", added_at: new Date().toISOString(),
+  });
+  await kvPut(env, "media-library", lib);
+  const [pc, ac] = await mediaCounts(env);
+  const label = up.type === "photo" ? "📷 عکس" : "🎵 موزیک";
+  await panelReply(env, chatId,
+    `✅ ${label} به لیست اضافه شد.\nالان ${faNum(pc)} عکس و ${faNum(ac)} موزیک قابل استفاده تو لیست هستن.`, back);
+  return true;
+}
+
+// ---------------------------------------------------------------- Send Music Now
+async function sendMusicNow(env, ctx, cfg, state, chatId, messageId) {
+  // Post ONE music track to @DNBLM RIGHT NOW, on the owner's tap
+  // (Erfan 2026-12-11). Mirrors Send Photo Now: explicit owner action,
+  // bypasses start_date/enabled, NO daily limit on manual taps, a picked
+  // track's id is recorded in posted_ids so it is never picked again.
+  // The AUTO music schedule stays paused (mediaKindForToday never
+  // returns "audio") — manual taps are the only music path. If NO usable
+  // track exists, reply in Persian and post NOTHING.
+  const usable = await usableMediaItems(env, "audio");
+  if (!usable.length) {
+    await panelEdit(env, chatId, messageId,
+      "🎵 موزیکی برای ارسال نیست\n━━━━━━━━━━━━━━\n"
+      + "هنوز هیچ موزیکی تو لیست نیست. چند تا موزیک برای همین بات بفرستید تا به لیست اضافه بشن.\n"
+      + "متن به‌جای موزیک فرستاده نمی‌شود.",
+      kb([[["◀️ بازگشت", "m:main"]]]));
+    return false;
+  }
+  const item = usable[Math.floor(Math.random() * usable.length)];
+  let caption = (item.caption || "").trim();
+  let capSource = "similar";
+  if (!caption) {
+    const q2 = await loadQueue(env);
+    const { source, item: capItem } = pickNext(q2, cfg, state, await loadArchive(env), await loadSimilar(env));
+    if (capItem) { capSource = capItem.source || capSource; caption = capItem.text || ""; }
+  }
+  const res = await sendMedia(env, { ...item, caption }, capSource);
+  if (!res.ok) {
+    await panelEdit(env, chatId, messageId,
+      `❌ ارسال موزیک ناموفق شد: ${res.description || ""}\nدوباره امتحان کنید.`,
+      kb([[["◀️ بازگشت", "m:main"]]]));
+    return false;
+  }
+  const mid = res.result.message_id;
+  const stats = await loadStats(env);
+  await recordPost(env, state, stats, "similar", { id: item.id, caption }, mid, { manual: true });
+  await enqueueForward(env, mid, cfg);
+  scheduleDelayedForward(env, ctx, mid, cfg);
+  const link = `https://t.me/${CHANNEL_USERNAME}/${mid}`;
+  const remaining = (await usableMediaItems(env, "audio")).length;
+  await panelEdit(env, chatId, messageId,
+    "✅ موزیک ارسال شد\n━━━━━━━━━━━━━━\n"
+    + `${(caption || "").slice(0, 120)}\n\n${faNum(remaining)} موزیک قابل استفاده مانده است.\n\n🔗 ${link}`,
+    kb([[["📅 پست‌های امروز", "m:today"], ["◀️ بازگشت", "m:main"]]]));
+  return false;
+}
+
 async function handleCallback(env, ctx, upd, cfg, state) {
   const cb = upd.callback_query || {};
   const data = cb.data || "";
@@ -805,6 +911,7 @@ async function handleCallback(env, ctx, upd, cfg, state) {
     if (items.length) await sendNow(env, ctx, items[0].id, cfg, state, chatId, messageId);
     else await panelEdit(env, chatId, messageId, "📋 صف خالی است — پستی برای ارسال فوری نیست.", kb([[["◀️ بازگشت", "m:main"]]]));
   } else if (data === "send:photo") await sendPhotoNow(env, ctx, cfg, state, chatId, messageId);
+  else if (data === "send:music") await sendMusicNow(env, ctx, cfg, state, chatId, messageId);
   else if (data.startsWith("send:")) await sendNow(env, ctx, data.slice(5), cfg, state, chatId, messageId);
   else if (data === "m:settings") await showSection(env, chatId, messageId, "settings", cfg, state);
   else if (data === "m:stats") await showSection(env, chatId, messageId, "stats", cfg, state);
@@ -976,7 +1083,6 @@ async function handleUpdate(env, ctx, upd) {
   if (chat.type !== "private") return; // panel only in private chat
   const senderId = (msg.from || {}).id;
   const text = (msg.text || "").trim();
-  if (!text) return;
   if (cfg.owner_telegram_id === null || cfg.owner_telegram_id === undefined) {
     if (text.split(/\s+/)[0].split("@")[0].toLowerCase() === "/start") {
       cfg.owner_telegram_id = senderId;
@@ -991,6 +1097,11 @@ async function handleUpdate(env, ctx, upd) {
     await panelReply(env, chat.id, "🔒 این پنل فقط برای مالک کانال است.");
     return;
   }
+  // Owner uploads: a photo/audio message goes into the media library
+  // (Erfan 2026-12-11). Checked before the text guard — uploads have no
+  // text, only an optional caption.
+  if (uploadFromMessage(msg)) { await handleUpload(env, chat.id, msg); return; }
+  if (!text) return;
   if (!text.startsWith("/")) { await handlePendingText(env, chat.id, senderId, text, cfg, state); return; }
   await handleCommand(env, chat.id, senderId, text, cfg, state);
 }

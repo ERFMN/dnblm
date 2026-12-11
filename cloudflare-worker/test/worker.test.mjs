@@ -126,10 +126,10 @@ console.log("2. menu + owner gating");
   check("menu has m:today button", JSON.stringify(menu.body.reply_markup).includes("m:today"));
   check("menu has send:next button", JSON.stringify(menu.body.reply_markup).includes("send:next"));
   check("menu has send:photo button", JSON.stringify(menu.body.reply_markup).includes("send:photo"));
-  check("menu is 4 rows x 2 buttons + 1 photo row",
+  check("menu has send:music button", JSON.stringify(menu.body.reply_markup).includes("send:music"));
+  check("menu is 5 rows x 2 buttons (photo + music in last row)",
     menu.body.reply_markup.inline_keyboard.length === 5
-    && menu.body.reply_markup.inline_keyboard.slice(0, 4).every((r) => r.length === 2)
-    && menu.body.reply_markup.inline_keyboard[4].length === 1);
+    && menu.body.reply_markup.inline_keyboard.every((r) => r.length === 2));
   resetMock();
   await postUpdate(env, msgUpd(2, 999999, "/start"));
   check("non-owner gets lock message", sentToOwner().length === 0
@@ -261,6 +261,7 @@ console.log("8. cron posting");
   const cfg = JSON.parse(kv.map.get("config"));
   const today = new Date().toISOString().slice(0, 10);
   cfg.start_date = today; cfg.enabled = true; cfg.window_start = "00:00"; cfg.window_end = "24:00"; cfg.min_gap_minutes = 0;
+  cfg.photo_weekdays = [0, 1, 2, 3, 4, 5, 6]; // every day is a photo day (date-independent test)
   kv.map.set("config", JSON.stringify(cfg));
   const st = JSON.parse(kv.map.get("state"));
   st.today = today; st.today_total = 3; st.today_archive = 2; st.today_similar = 1; st.last_post_at = null; st.today_forwards = 0;
@@ -405,6 +406,77 @@ console.log("11. catch-up + carry-over (2026-12-05 debug)");
   check("carried queue still 2 archive + 2 similar",
     qNew.items.filter((i) => i.source === "archive").length === 2
     && qNew.items.filter((i) => i.source === "similar").length === 2);
+}
+
+// ---- 12. uploads (photo/music → library) + Send Music Now ----------------
+console.log("12. uploads + send music");
+{
+  const kv = new MockKV(); seedKV(kv);
+  const env = freshEnv(kv); resetMock();
+  const photoUpd = (id, userId, fileId, caption) => upd(id, { message: { message_id: 60, chat: { id: userId, type: "private" }, from: { id: userId }, photo: [{ file_id: fileId + "-small" }, { file_id: fileId }], caption } });
+  const audioUpd = (id, userId, audio, caption) => upd(id, { message: { message_id: 61, chat: { id: userId, type: "private" }, from: { id: userId }, audio, caption } });
+  const libItems = () => JSON.parse(kv.map.get("media-library")).items;
+  const libBefore = libItems().length;
+
+  // Owner sends a photo with a caption → added to the library.
+  await postUpdate(env, photoUpd(50, OWNER, "UPLOAD_PHOTO_1", "یه عکس از خودم"));
+  const addedPhoto = libItems().find((i) => i.file_id === "UPLOAD_PHOTO_1");
+  check("owner photo upload added to library", libItems().length === libBefore + 1 && !!addedPhoto);
+  check("uploaded photo is usable with his caption",
+    !!addedPhoto && addedPhoto.type === "photo" && addedPhoto.caption === "یه عکس از خودم"
+    && String(addedPhoto.status).startsWith("usable"));
+  check("upload confirmation sent to owner",
+    sentToOwner().some((c) => c.body.text && c.body.text.includes("به لیست اضافه شد")));
+
+  // Same photo again → dedupe, no growth.
+  resetMock();
+  await postUpdate(env, photoUpd(51, OWNER, "UPLOAD_PHOTO_1", "دوباره"));
+  check("duplicate upload does not grow the library", libItems().length === libBefore + 1);
+  check("duplicate upload gets already-in-list reply",
+    sentToOwner().some((c) => c.body.text && c.body.text.includes("قبلاً تو لیسته")));
+
+  // Owner sends two tracks (no caption → title — performer).
+  resetMock();
+  await postUpdate(env, audioUpd(52, OWNER, { file_id: "UPLOAD_AUDIO_1", title: "Track One", performer: "Artist A", duration: 200 }));
+  await postUpdate(env, audioUpd(53, OWNER, { file_id: "UPLOAD_AUDIO_2", title: "Track Two", performer: "Artist B", duration: 180 }, "کپشن خودم"));
+  const addedAudio = libItems().filter((i) => ["UPLOAD_AUDIO_1", "UPLOAD_AUDIO_2"].includes(i.file_id));
+  check("owner audio uploads added to library", addedAudio.length === 2);
+  check("audio caption falls back to title — performer",
+    addedAudio.find((i) => i.file_id === "UPLOAD_AUDIO_1")?.caption === "Track One — Artist A");
+  check("audio caption keeps his own caption",
+    addedAudio.find((i) => i.file_id === "UPLOAD_AUDIO_2")?.caption === "کپشن خودم");
+
+  // Non-owner upload → rejected, nothing added.
+  resetMock();
+  const libCountBeforeStranger = libItems().length;
+  await postUpdate(env, photoUpd(54, 999999, "STRANGER_PHOTO", "x"));
+  check("non-owner upload rejected", libItems().length === libCountBeforeStranger
+    && !libItems().some((i) => i.file_id === "STRANGER_PHOTO"));
+
+  // Send Music Now: posts one track, manual (no quota), second tap another.
+  const stBefore = JSON.parse(kv.map.get("state"));
+  resetMock();
+  await postUpdate(env, cbUpd(55, OWNER, "send:music"));
+  const audios1 = tgCalls.filter((c) => c.method === "sendAudio" && c.body.chat_id === -1001363434981);
+  check("send:music posts exactly one track", audios1.length === 1, `got ${audios1.length}`);
+  check("send:music caption ends with @DNBLM | +",
+    audios1.length === 1 && (audios1[0].body.caption || "").endsWith("\n\n@DNBLM | +"));
+  const stAfter1 = JSON.parse(kv.map.get("state"));
+  check("send:music does NOT consume the daily auto quota",
+    stAfter1.today_total === stBefore.today_total);
+  resetMock();
+  await postUpdate(env, cbUpd(56, OWNER, "send:music"));
+  const audios2 = tgCalls.filter((c) => c.method === "sendAudio" && c.body.chat_id === -1001363434981);
+  check("second send:music tap posts the other track (never re-picked)",
+    audios2.length === 1 && audios2[0].body.audio !== audios1[0].body.audio);
+
+  // Empty music library → Persian reply, nothing posted.
+  const kv2 = new MockKV(); seedKV(kv2);
+  const env2 = freshEnv(kv2); resetMock();
+  await postUpdate(env2, cbUpd(57, OWNER, "send:music"));
+  check("send:music with empty library posts nothing",
+    !tgCalls.some((c) => c.method === "sendAudio")
+    && tgCalls.some((c) => c.body.text && c.body.text.includes("موزیکی برای ارسال نیست")));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
